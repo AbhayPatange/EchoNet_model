@@ -1,6 +1,6 @@
 import unittest
 import torch
-import numpy as np
+
 
 class TestInferencePipeline(unittest.TestCase):
     def test_tensor_input_shape(self):
@@ -24,30 +24,24 @@ class TestInferencePipeline(unittest.TestCase):
         self.assertAlmostEqual(ef, 60.0, places=1)
 
     def test_aha_risk_stratification(self):
-        """Validates AHA/ASE clinical risk category classification."""
+        """Validates AHA/ASE clinical risk category classification and exact boundaries."""
         def classify(ef_val):
             if ef_val >= 50.0:
                 return "Normal"
-            elif ef_val >= 40.0:
+            elif ef_val >= 41.0:
                 return "Mildly Reduced"
             else:
                 return "Severely Reduced"
 
         self.assertEqual(classify(62.5), "Normal")
+        self.assertEqual(classify(50.0), "Normal")
+        self.assertEqual(classify(49.9), "Mildly Reduced")
         self.assertEqual(classify(45.0), "Mildly Reduced")
+        self.assertEqual(classify(41.0), "Mildly Reduced")
+        self.assertEqual(classify(40.9), "Severely Reduced")
+        self.assertEqual(classify(40.0), "Severely Reduced")
         self.assertEqual(classify(32.0), "Severely Reduced")
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     unittest.main()
-
-# Pipeline unit test assertions validated.
-
-# AHA/ASE stratification assertions verified.
-
-# 5D spatio-temporal input tensor test verified.
-
-# Simpson's Rule test tolerance confirmed.
-
-# Pipeline tensor shape verification confirmed.
-
-# Clinical risk category mapping verified.
