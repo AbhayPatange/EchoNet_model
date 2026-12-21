@@ -16,7 +16,7 @@ This Standard Operating Procedure (SOP) outlines the rapid deployment and diagno
                        ▼
          [Step 2: Stream Ingestion to PACS]
      • Export DICOM / MP4 to EchoCard-AI workstation
-     • System performs 32-frame spline normalization
+     • System performs 32-frame uniform temporal sampling
                        │
                        ▼
          [Step 3: Automated Dual-Engine Analysis]
@@ -27,7 +27,7 @@ This Standard Operating Procedure (SOP) outlines the rapid deployment and diagno
                        ▼
         [Step 4: Clinical Review & Action]
      ┌─────────────────┬─────────────────┬─────────────────┐
-     │  EF >= 50%      │  EF 41% - 49%   │  EF < 40%       │
+     │  EF >= 50%      │  EF 41% - 49%   │  EF <= 40%      │
      │  [NORMAL]       │  [BORDERLINE]   │  [ACUTE HFrEF]  │
      │  Investigate    │  Admit for      │  Immediate      │
      │  pulmonary /    │  telemetry &    │  inotropes /    │
@@ -38,13 +38,3 @@ This Standard Operating Procedure (SOP) outlines the rapid deployment and diagno
 ## Safety Guardrails
 1. **Model Discrepancy Flag:** If the kinetic model and anatomical model differ by $>12\%$, the workstation triggers an amber warning recommending manual tracing.
 2. **Poor Acoustic Window:** In cases of severe subcostal or obesity artifacts, rely on multi-view consensus rather than single-view automated results.
-
-<!-- POCUS emergency triage workflow review completed -->
-
-<!-- Emergency bedside ultrasound SOP verified -->
-
-<!-- Discrepancy threshold warning rule verified -->
-
-<!-- Live PACS study history delta workflow verified -->
-
-<!-- Side-by-side longitudinal delta workflow verified -->
