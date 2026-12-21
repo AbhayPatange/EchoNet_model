@@ -16,7 +16,7 @@
 * **Deep Anatomical Baseline:** nnU-Net v2 self-configuring multi-scale segmentation isolating the Left Ventricle cavity at End-Diastole (ED) and End-Systole (ES) (**92.56% Dice Score**).
 * **Neuro-Symbolic Hybrid Ensemble:** Fuses physical Simpson's Rule chamber geometry (70%) with 3D video kinetics (30%) to eliminate single-plane acoustic artifacts.
 * **Explainable AI (XAI):** Real-time spatiotemporal 3D Grad-CAM heatmaps proving the network focuses on myocardial tissue and mitral valve planes.
-* **Vector Case Retrieval:** FAISS high-dimensional vector search identifying the top-5 verified historical patient cases to support borderline diagnoses.
+* **Vector Case Retrieval:** FAISS high-dimensional vector search identifying verified historical patient cases to support borderline diagnoses.
 * **Automated Clinical Reporting:** Instant PDF clinical report generation with dual layouts for attending cardiologists and plain-language patient explanations.
 
 ---
@@ -49,6 +49,8 @@ pip install -r requirements.txt
 uvicorn app:app --reload --port 8000
 ```
 
+Interactive OpenAPI docs are served at **`http://localhost:8000/docs`** (including `GET/POST /api/preview` for study eligibility checks before inference).
+
 ### 2. Frontend (PACS Diagnostic Web Workstation)
 ```bash
 cd frontend
@@ -73,7 +75,7 @@ docker-compose up --build -d
 │   ├── app.py                     # FastAPI REST server & routing
 │   ├── inference.py               # 3D ResNet-18 & Grad-CAM pipeline
 │   ├── model/                     # PyTorch checkpoints (Git LFS)
-│   └── tests/                     # Unit test suite
+│   └── tests/                     # Unit test suite (inference, preview, evaluation, preprocessing)
 ├── frontend/
 │   ├── src/                       # React 18, Three.js 3D heart, Tailwind CSS
 │   └── package.json               # Node dependencies
@@ -85,7 +87,7 @@ docker-compose up --build -d
 │   └── API_REFERENCE.md           # REST API endpoints & schemas
 ├── scripts/
 │   ├── evaluate_cohort.py         # Batch cohort evaluation utility
-│   └── preprocess_videos.py       # 32-frame spline interpolation
+│   └── preprocess_videos.py       # 32-frame uniform temporal sampling
 └── docker-compose.yml             # Single-command container deployment
 ```
 
@@ -105,19 +107,3 @@ Built upon the **Stanford Medicine EchoNet-Dynamic** dataset:
   publisher={Nature Publishing Group}
 }
 ```
-
-<!-- EchoCard-AI Platform Documentation Verified -->
-
-<!-- Point-of-Care Echocardiography Platform Verified -->
-
-<!-- Quickstart and container workflows verified -->
-
-<!-- EchoCard-AI Release Checklist Verified -->
-
-<!-- Continuous verification pass complete -->
-
-<!-- Build and PACS workstation check complete -->
-
-<!-- Tier 1 live CUDA PACS workstation sync verified -->
-
-<!-- End-to-End CUDA PACS & Vite Workstation Verified -->
