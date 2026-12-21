@@ -1,313 +1,265 @@
-import React, { useMemo, useRef, useEffect } from "react";
+import { rearVessels } from "./rearVessels";
+import { Html } from "@react-three/drei";
+import { Flow, Particles } from "./Inspection";
+import { landmarks, type Inspection } from "./landmarks";
+import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import * as THREE from "three";
-import { MeshSurfaceSampler } from "three/examples/jsm/math/MeshSurfaceSampler.js";
+import { useReducedMotion } from "../../hooks/useReducedMotion";
+
 import { useGLTF } from "@react-three/drei";
-import { heartVertexShader, heartFragmentShader } from "./heartShaders";
+import * as THREE from "three";
 
 interface ParticleHeartProps {
-  progress?: number; // 0.0 = exploded tensor cloud, 1.0 = assembled heart
   introActive?: boolean;
-  pulseTriggerCount?: number;
-  hovered?: boolean;
-  onPulseClick?: () => void;
+  reset: React.MutableRefObject<boolean>;
+  pause: React.MutableRefObject<number>;
+  settings: Inspection;
+  onReady: (ready: boolean) => void;
+}
+
+// Cut planes measured on the normalized heart.glb: center, outward axis, radius.
+// Recess the cap interior while retaining the original lip and continuous UVs.
+function detailVessels(geometry: THREE.BufferGeometry) {
+  const position = geometry.getAttribute("position");
+  const colors = new THREE.BufferAttribute(new Float32Array(position.count * 3).fill(1), 3);
+  const offset = new THREE.Vector3();
+  const point = new THREE.Vector3();
+  for (const [x, y, z, nx, ny, nz, radius] of [
+    [0.63, 0.432, -0.001, 0.82, -0.29, -0.49, 0.074],
+    [0.421, 0.594, -0.484, 0.53, -0.37, -0.76, 0.095],
+    [-0.387, 0.912, 0.199, -0.52, 0.61, 0.6, 0.072],
+    [0.118, 0.991, -0.088, -0.26, 0.96, -0.06, 0.03],
+    [0.306, 0.982, -0.246, 0.27, 0.95, -0.16, 0.03],
+    [0.404, 0.921, -0.42, 0.28, 0.85, -0.44, 0.029],
+    [-0.373, 0.87, -0.088, -0.72, 0.5, 0.49, 0.038],
+    [0.288, 0.318, -0.537, 0.08, 0.14, -0.98, 0.044],
+    [-0.296, 0.214, -0.537, -0.12, 0.14, -0.98, 0.072],
+  ]) {
+    const center = new THREE.Vector3(x, y, z);
+    const axis = new THREE.Vector3(nx, ny, nz).normalize();
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i);
+      offset.subVectors(point, center);
+      const depth = offset.dot(axis);
+      if (Math.abs(depth) > radius * 0.38) continue;
+      const r = offset.addScaledVector(axis, -depth).length() / radius;
+      if (r >= 1) continue;
+      const inside = 1 - THREE.MathUtils.smoothstep(r, 0.48, 0.98);
+      point.addScaledVector(axis, -inside * radius * 0.32);
+      position.setXYZ(i, point.x, point.y, point.z);
+      colors.setXYZ(i, 1 - 0.92 * inside, 1 - 0.97 * inside, 1 - 0.96 * inside);
+    }
+  }
+  geometry.setAttribute("color", colors);
+}
+
+// Realistic Human Heart by neshallads, CC BY 4.0. The bundled GLB contains
+// the source URL and credit. Deform a private copy so other views stay intact.
+// Project illustrative branches onto the front surface, then use the same
+// contraction targets as the parent mesh to keep them attached in orbit.
+function surfaceBranches(shell: THREE.Mesh) {
+  const ray=new THREE.Raycaster();
+  const down=new THREE.Vector3(0,0,-1);
+  return [
+    [[.15,.22],[.12,.06],[.025,-.10],[.035,-.31],[.1,-.54],[.17,-.73]],
+    [[.12,.06],[.24,.01],[.38,-.04],[.49,-.12]],
+    [[.025,-.10],[-.08,-.18],[-.16,-.36],[-.26,-.44]],
+    [[.035,-.31],[.18,-.38],[.31,-.53]],
+    [[.1,-.54],[.045,-.62],[.06,-.72]],
+    [[-.08,-.18],[-.21,-.2],[-.34,-.27]],
+    [[.15,.22],[.01,.22],[-.14,.15],[-.29,.07],[-.44,-.05]]
+  ].flatMap((nodes,i)=>{
+    const curve=new THREE.CatmullRomCurve3(nodes.map(([x,y])=>new THREE.Vector3(x,y,2)));
+    const samples=curve.getPoints(38).flatMap(p=>{
+      ray.set(p,down);
+      const hit=ray.intersectObject(shell,false)[0];
+      if(!hit) return [];
+      hit.point.z+=.004;
+      return [hit.point];
+    });
+    if(samples.length<2)return [];
+    const tube=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(samples),48,i===0?.006:.0035,6,false);
+    addContractions(tube);
+    return [tube];
+  });
+}
+
+function prepareHeart(scene: THREE.Group) {
+  const mesh = scene.getObjectByProperty("isMesh", true) as THREE.Mesh<
+    THREE.BufferGeometry, THREE.MeshStandardMaterial
+  >;
+  mesh.updateWorldMatrix(true, false);
+  const geometry = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld).center();
+  const height = geometry.boundingBox!.getSize(new THREE.Vector3()).y;
+  geometry.scale(2 / height, 2 / height, 2 / height);
+
+  detailVessels(geometry);
+
+  const vessels = rearVessels();
+  const branches=surfaceBranches(new THREE.Mesh(geometry,mesh.material));
+  addContractions(geometry);
+  addContractions(vessels);
+  const material = mesh.material.clone();
+  material.vertexColors = true;
+  material.metalness = 0;
+  // Preserve the tissue texture and soften pinpoint highlights.
+  material.roughnessMap = null;
+  material.roughness = 0.57;
+  material.normalScale.setScalar(0.86);
+
+  return { geometry, material, vessels, branches, anchors: landmarks.map(({at}) => {
+    const pos=geometry.getAttribute("position"), p=new THREE.Vector3(), goal=new THREE.Vector3(...at);
+    let best=Infinity, index=0;
+    for(let i=0;i<pos.count;i++){ const d=p.fromBufferAttribute(pos,i).distanceToSquared(goal); if(d<best){best=d;index=i;} }
+    return index;
+  }) };
+}
+
+function addContractions(geometry: THREE.BufferGeometry) {
+  // Two independent poses. Keep the great vessels steady as the lower
+  // muscle shortens and twists around the sloping base-to-apex axis.
+  const rest = geometry.getAttribute("position");
+  const ventricle = rest.clone();
+  const atrium = rest.clone();
+  const p = new THREE.Vector3();
+  const axis = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < rest.count; i++) {
+    p.fromBufferAttribute(rest, i);
+    const y = p.y;
+    const lower = 1 - THREE.MathUtils.smoothstep(y, -0.53, 0.18);
+    const upper = Math.exp(-(((y - 0.13) / 0.24) ** 2));
+    atrium.setXYZ(i, p.x * (1 - 0.055 * upper), y - 0.026 * upper, p.z * (1 - 0.07 * upper));
+    const centerX = -0.29 * y;
+    p.x -= centerX;
+    p.applyAxisAngle(axis, 0.12 * lower);
+    ventricle.setXYZ(i, centerX + p.x * (1 - 0.135 * lower),
+      y + (0.16 - y) * 0.095 * lower, p.z * (1 - 0.15 * lower));
+  }
+  geometry.morphAttributes.position = [ventricle, atrium];
 }
 
 export const ParticleHeart: React.FC<ParticleHeartProps> = ({
-  progress = 1.0,
-  pulseTriggerCount = 0,
-  hovered = false,
-  onPulseClick,
+  introActive, pause, reset, settings, onReady,
 }) => {
-  const groupRef = useRef<THREE.Group>(null);
-  const pointsRef = useRef<THREE.Points>(null);
-  const wireframeRef = useRef<THREE.Group>(null);
-  const vesselsMatRef = useRef<THREE.MeshStandardMaterial>(null);
-
-  const prevPointerRef = useRef(new THREE.Vector2(0, 0));
-  const velocityRef = useRef(new THREE.Vector2(0, 0));
-  const shockIntensityRef = useRef(0);
-  const shockTimeRef = useRef(0);
-
-  const { viewport } = useThree();
-  const isMobile = viewport.width < 5;
-  const count = isMobile ? 12000 : 45000;
-
-  const prefersReduced =
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
-  // Attempt to load anatomical GLTF mesh; Suspense handles async loading
-  const gltf = useGLTF("/models/heart.glb");
-
-  // Trigger radial acoustic shockwave whenever user clicks/taps the heart or presses Pulse
+  const { scene } = useGLTF("/models/heart-compact.glb","/models/draco/");
+  const { geometry, material, vessels, branches, anchors } = useMemo(() => prepareHeart(scene), [scene]);
+  const heart = useRef<THREE.Mesh>(null);
+  const arteries=useRef<(THREE.Mesh|null)[]>([]);
+  const ends = useRef<THREE.Mesh>(null);
+  const size = useThree(state => state.size);
+  const reduced = useReducedMotion();
+  const plane=useMemo(()=>new THREE.Plane(new THREE.Vector3(0,0,-1),2),[]);
+  const locked=useRef(false);
+  const pins=useRef<(THREE.Group|null)[]>([]);
+  const phaseRef=useRef(0), contraction=useRef(0);
+  const cavity=useRef<THREE.Mesh>(null);
+  const mode=introActive ? "Neural" : settings.mode;
+  const turn = useRef(0);
+  const speed = useRef(0);
   useEffect(() => {
-    if (pulseTriggerCount > 0) {
-      shockIntensityRef.current = 1.0;
-      shockTimeRef.current = 0.0;
-    }
-  }, [pulseTriggerCount]);
-
-  // Generate 45k particle point cloud + internal coronary spline network
-  const { geometry, uniforms, vesselGeometries } = useMemo(() => {
-    const geo = new THREE.BufferGeometry();
-    const positions = new Float32Array(count * 3);
-    const randomPositions = new Float32Array(count * 3);
-    const colors = new Float32Array(count * 3);
-    const sizes = new Float32Array(count);
-
-    let targetMesh: THREE.Mesh | null = null;
-    if (gltf && gltf.scene) {
-      gltf.scene.traverse((child: THREE.Object3D) => {
-        if (!targetMesh && (child as THREE.Mesh).isMesh && (child as THREE.Mesh).geometry) {
-          targetMesh = child as THREE.Mesh;
-        }
-      });
-    }
-
-    let sampler: MeshSurfaceSampler | null = null;
-    if (targetMesh) {
-      try {
-        sampler = new MeshSurfaceSampler(targetMesh).build();
-      } catch {
-        sampler = null;
-      }
-    }
-
-    const tempPos = new THREE.Vector3();
-    const colorWhite = new THREE.Color("#F5F5F7");
-    const colorBlue = new THREE.Color("#4C8DFF");
-    const colorViolet = new THREE.Color("#8655FF");
-    const colorAmber = new THREE.Color("#E8B84A");
-    const colorPulse = new THREE.Color("#FF4D6D");
-
-    for (let i = 0; i < count; i++) {
-      const i3 = i * 3;
-
-      if (sampler) {
-        sampler.sample(tempPos);
-        positions[i3] = tempPos.x * 0.035;
-        positions[i3 + 1] = tempPos.y * 0.035 - 0.2;
-        positions[i3 + 2] = tempPos.z * 0.035;
-      } else {
-        const t = Math.PI * (Math.random() * 2 - 1);
-        const u = Math.random() * 2 - 1;
-        const x = 16 * Math.pow(Math.sin(t), 3) * 0.08;
-        const y =
-          (13 * Math.cos(t) -
-            5 * Math.cos(2 * t) -
-            2 * Math.cos(3 * t) -
-            Math.cos(4 * t)) *
-          0.08;
-        const z = u * Math.sin(t) * Math.cos(t) * 10 * 0.08;
-
-        positions[i3] = x;
-        positions[i3 + 1] = y + 0.1;
-        positions[i3 + 2] = z;
-      }
-
-      // Chaotic feature-space cloud positions
-      const radius = 3.2 + Math.random() * 4.8;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-
-      randomPositions[i3] = radius * Math.sin(phi) * Math.cos(theta);
-      randomPositions[i3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
-      randomPositions[i3 + 2] = radius * Math.cos(phi);
-
-      // Token palette color distribution
-      const p = Math.random();
-      let chosenColor: THREE.Color;
-      if (p < 0.45) chosenColor = colorWhite;
-      else if (p < 0.70) chosenColor = colorBlue;
-      else if (p < 0.90) chosenColor = colorViolet;
-      else if (p < 0.97) chosenColor = colorAmber;
-      else chosenColor = colorPulse;
-
-      colors[i3] = chosenColor.r;
-      colors[i3 + 1] = chosenColor.g;
-      colors[i3 + 2] = chosenColor.b;
-
-      sizes[i] = Math.random() * 0.04 + 0.025;
-    }
-
-    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    geo.setAttribute("aRandomPos", new THREE.BufferAttribute(randomPositions, 3));
-    geo.setAttribute("aColor", new THREE.BufferAttribute(colors, 3));
-    geo.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
-
-    // Internal coronary vascular splines
-    const coronaryCurves = [
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.08, 0.75, 0.35),
-        new THREE.Vector3(-0.04, 0.32, 0.68),
-        new THREE.Vector3(-0.14, -0.18, 0.76),
-        new THREE.Vector3(-0.24, -0.68, 0.58),
-        new THREE.Vector3(-0.32, -1.08, 0.28),
-      ]),
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.14, -0.18, 0.76),
-        new THREE.Vector3(-0.48, -0.35, 0.62),
-        new THREE.Vector3(-0.74, -0.58, 0.42),
-      ]),
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0.18, 0.68, 0.34),
-        new THREE.Vector3(0.56, 0.25, 0.52),
-        new THREE.Vector3(0.72, -0.22, 0.35),
-        new THREE.Vector3(0.58, -0.65, 0.16),
-      ]),
-    ];
-
-    const tubes = coronaryCurves.map((c) => new THREE.TubeGeometry(c, 28, 0.016, 8, false));
-
-    const uni = {
-      uTime: { value: 0 },
-      uProgress: { value: progress },
-      uPulse: { value: 0 },
-      uWave: { value: 0 },
-      uShockwave: { value: 0 },
-      uShockTime: { value: 0 },
-      uHover: { value: 0 },
-      uMouse: { value: new THREE.Vector2(0, 0) },
-      uVelocity: { value: new THREE.Vector2(0, 0) },
-    };
-
-    return { geometry: geo, uniforms: uni, vesselGeometries: tubes };
-  }, [count, gltf]);
-
-  // Clean WebGL resource disposal on unmount
-  useEffect(() => {
+    onReady(true);
     return () => {
       geometry.dispose();
-      vesselGeometries.forEach((g) => g.dispose());
+      vessels.dispose();
+      branches.forEach(g=>g.dispose());
+      material.dispose();
     };
-  }, [geometry, vesselGeometries]);
+  }, [geometry, material, vessels, onReady]);
 
-  useFrame((state, delta) => {
-    const dt = Math.min(delta, 0.05);
-    const time = state.clock.getElapsedTime();
-    uniforms.uTime.value = time;
-
-    // Smooth morph progress
-    uniforms.uProgress.value = THREE.MathUtils.lerp(
-      uniforms.uProgress.value,
-      progress,
-      0.08
-    );
-
-    // Smooth hover energy
-    uniforms.uHover.value = THREE.MathUtils.lerp(
-      uniforms.uHover.value,
-      hovered ? 1.0 : 0.0,
-      0.1
-    );
-
-    // Pointer velocity & parallax wake
-    const dx = state.pointer.x - prevPointerRef.current.x;
-    const dy = state.pointer.y - prevPointerRef.current.y;
-    velocityRef.current.lerp(new THREE.Vector2(dx * 16, dy * 16), 0.18);
-    prevPointerRef.current.set(state.pointer.x, state.pointer.y);
-
-    uniforms.uMouse.value.lerp(state.pointer, 0.15);
-    uniforms.uVelocity.value.copy(velocityRef.current);
-
-    // Interactive acoustic shockwave propagation
-    if (shockIntensityRef.current > 0.005) {
-      shockTimeRef.current += dt * 1.45;
-      shockIntensityRef.current = THREE.MathUtils.lerp(shockIntensityRef.current, 0.0, dt * 3.2);
+  useFrame(({ camera, pointer, clock }, dt) => {
+    const model = heart.current!;
+    const now = performance.now();
+    if(!settings.pins) locked.current=false;
+    const fixed=settings.pins && locked.current;
+    const phase = fixed ? phaseRef.current : (phaseRef.current = reduced ? 0 : settings.beat()%1);
+    const severity=(58-settings.ef)/30;
+    plane.constant=settings.cut ? .85-settings.cut*.016 : 2;
+    material.clippingPlanes=[plane];
+    material.side=THREE.DoubleSide;
+    const weights = model.morphTargetInfluences!;
+    weights[0] = reduced ? 0 : THREE.MathUtils.smoothstep(phase, 0.12, 0.31) *
+      (1 - THREE.MathUtils.smoothstep(phase, 0.37, 0.79));
+    weights[1] = reduced ? 0 : Math.exp(-(((phase - 0.10) / 0.065) ** 2));
+    weights[0] *= 1-.68*severity;
+    contraction.current=weights[0];
+    if(cavity.current) cavity.current.scale.set((.182+.03*severity)*(1-.26*weights[0]),.425-.045*weights[0],.19-.04*weights[0]);
+    pins.current.forEach((g,i)=>{if(g)model.getVertexPosition(anchors[i],g.position);});
+    // The vessel walls share the same deformation as their attachment points.
+    const lips = ends.current!.morphTargetInfluences!;
+    lips[0] = weights[0];
+    lips[1] = weights[1];
+    arteries.current.forEach(m=>{
+      if(m?.morphTargetInfluences){m.morphTargetInfluences[0]=weights[0];m.morphTargetInfluences[1]=weights[1]}
+    });
+    model.rotation.z = -0.022 * weights[0] + 0.006 * weights[1];
+    const fit = Math.min(1, 1.27 * size.width / size.height);
+    model.scale.set(fit*(1+.045*severity),fit,fit*(1+.045*severity));
+    if(!fixed) model.position.y = reduced ? 0 : Math.sin(clock.elapsedTime * 0.95) * 0.018 + 0.022 * weights[0];
+    if (introActive || reduced || reset.current || settings.pins || settings.cut) {
+      reset.current = false;
+      model.rotation.y = -0.12;
+      turn.current = 0;
+      speed.current = 0;
     } else {
-      shockIntensityRef.current = 0;
+      speed.current = THREE.MathUtils.damp(speed.current, now > pause.current ? 0.145 : 0, 6, dt);
+      turn.current += speed.current * Math.min(dt, 0.1);
     }
-    uniforms.uShockwave.value = shockIntensityRef.current;
-    uniforms.uShockTime.value = shockTimeRef.current;
-
-    // Anatomical 72 BPM lub-dub cardiac cycle
-    const beatCycle = time % 0.833;
-    let pulse = 0;
-    if (!prefersReduced) {
-      if (beatCycle < 0.15) {
-        pulse = Math.sin((beatCycle / 0.15) * Math.PI) * 1.0;
-      } else if (beatCycle >= 0.22 && beatCycle < 0.34) {
-        pulse = Math.sin(((beatCycle - 0.22) / 0.12) * Math.PI) * 0.65;
-      }
-    }
-    uniforms.uPulse.value = pulse + shockIntensityRef.current * 0.45;
-
-    // Modulate coronary vessels glow with cardiac beat
-    if (vesselsMatRef.current) {
-      vesselsMatRef.current.emissiveIntensity =
-        1.1 + pulse * 1.8 + shockIntensityRef.current * 2.2;
-      vesselsMatRef.current.opacity = 0.22 + uniforms.uProgress.value * 0.35;
-    }
-
-    // Gentle parallax + idle drift (OrbitControls handles full drag/rotate on group parent)
-    if (groupRef.current && !prefersReduced) {
-      const targetRotX = -0.1 + state.pointer.y * 0.12;
-      const targetRotY = time * 0.08 + state.pointer.x * 0.18;
-      groupRef.current.rotation.x = THREE.MathUtils.lerp(
-        groupRef.current.rotation.x,
-        targetRotX,
-        0.06
-      );
-      groupRef.current.rotation.y = THREE.MathUtils.lerp(
-        groupRef.current.rotation.y,
-        targetRotY,
-        0.06
-      );
-    }
+    const look = reduced || introActive || settings.pins || settings.cut || pause.current > now ? 0 : 0.075;
+    const damp = THREE.MathUtils.damp;
+    model.rotation.y = damp(model.rotation.y, turn.current - 0.12 + pointer.x * look, 7, dt);
+    model.rotation.x = damp(model.rotation.x, pointer.y * look, 6, dt);
   });
-
-  const handleHeartClick = (e: { stopPropagation: () => void }) => {
-    e.stopPropagation();
-    shockIntensityRef.current = 1.0;
-    shockTimeRef.current = 0.0;
-    onPulseClick?.();
-  };
-
+  const edgeShader=useMemo(()=> (shader:THREE.WebGLProgramParametersWithUniforms)=>{
+    shader.uniforms.planeDepth={get value(){return plane.constant}};
+    shader.vertexShader="varying float worldDepth;\n"+shader.vertexShader.replace("#include <project_vertex>",
+      "#include <project_vertex>\nworldDepth=(modelMatrix*vec4(transformed,1.)).z;");
+    shader.fragmentShader="varying float worldDepth; uniform float planeDepth;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+      float rim = pow(max(0.,1.0-abs(dot(normalize(vViewPosition),normal))),2.5);
+      float cutEdge = 1.-smoothstep(.0,.016,abs(planeDepth-worldDepth));
+      vec3 reflectDir=reflect(-normalize(vViewPosition),normal);
+      float softbox=pow(max(0.,dot(reflectDir,normalize(vec3(-.7,.6,.45)))),12.);
+      float strip=pow(max(0.,dot(normalize(reflectDir.xz),normalize(vec2(.88,.45)))),32.);
+      outgoingLight+=vec3(.07,.45,.93)*rim*1.8+vec3(.24,.85,1.)*cutEdge*3.;
+      #ifdef USE_TRANSMISSION
+        outgoingLight+=vec3(.43,.82,1.)*(softbox*1.65+strip*.55);
+      #endif
+      #include <opaque_fragment>
+    `);
+  },[plane]);
+  const glass=mode==="Crystal";
+  const cloud=mode==="Neural";
   return (
-    <group ref={groupRef} position={[0, 0, 0]} onClick={handleHeartClick}>
-      {/* Primary 45k Point-Cloud Heart */}
-      <points ref={pointsRef} geometry={geometry}>
-        <shaderMaterial
-          vertexShader={heartVertexShader}
-          fragmentShader={heartFragmentShader}
-          uniforms={uniforms}
-          transparent
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
-      </points>
-
-      {/* Bioluminescent Coronary Arterial Splines */}
-      <group>
-        {vesselGeometries.map((tubeGeo, idx) => (
-          <mesh key={idx} geometry={tubeGeo}>
-            <meshStandardMaterial
-              ref={idx === 0 ? vesselsMatRef : undefined}
-              color="#7FD6FF"
-              emissive="#4C8DFF"
-              emissiveIntensity={1.5}
-              transparent
-              opacity={0.45}
-              roughness={0.2}
-              metalness={0.6}
-            />
-          </mesh>
-        ))}
-      </group>
-
-      {/* Wireframe Ventricular Telemetry Lattice (8% opacity) */}
-      <group ref={wireframeRef}>
-        <mesh position={[0, -0.1, 0]} scale={[1.55, 1.85, 1.38]}>
-          <octahedronGeometry args={[1, 3]} />
-          <meshBasicMaterial
-            wireframe
-            color="#8655FF"
-            transparent
-            opacity={0.08 + (hovered ? 0.05 : 0)}
-          />
-        </mesh>
-      </group>
-    </group>
+    <mesh ref={heart} args={[geometry]}>
+      {mode==="Tissue" ? <primitive object={material} attach="material"/> :
+       glass ? <meshPhysicalMaterial onBeforeCompile={edgeShader} transmission={.85} ior={1.48} clearcoat={1} thickness={.12}
+         roughness={.18} color="#94cafa" normalMap={material.normalMap} normalScale={new THREE.Vector2(.32,.32)}
+         transparent depthWrite={false} opacity={.78} clippingPlanes={[plane]}/> :
+       <meshBasicMaterial visible={!cloud} wireframe color={settings.color} transparent opacity={.135}
+         depthWrite={false} clippingPlanes={[plane]}/>}
+      <mesh ref={ends} args={[vessels]} visible={mode==="Tissue"}>
+        <meshStandardMaterial vertexColors={mode==="Tissue"} color={mode==="Tissue"?"white":"#81dfff"}
+          clippingPlanes={[plane]} roughness={.53} side={THREE.DoubleSide}/>
+      </mesh>
+      {(glass || introActive) && branches.map((g,i)=>
+        <mesh key={i} args={[g]} ref={m=>{arteries.current[i]=m}}>
+          <meshBasicMaterial color="#80e8ff" clippingPlanes={[plane]}/>
+        </mesh>)}
+      {(cloud || glass) && <Particles geometry={geometry} settings={settings} phase={phaseRef}
+        contraction={contraction} intro={!!introActive} plane={plane}/>}
+      {(glass || mode==="Flow" || settings.cut>0) && <Flow phase={phaseRef} plane={plane}/>}
+      {settings.cut>0 && <mesh ref={cavity} position={[.21,-.34,-.035]} rotation-z={.22}>
+        <sphereGeometry args={[1,64,48]}/>
+        <meshStandardMaterial onBeforeCompile={edgeShader} color="#061422" emissive="#041327" side={THREE.BackSide} clippingPlanes={[plane]}/>
+      </mesh>}
+      {settings.pins && !introActive && landmarks.map(({name},i)=>
+        <group key={name} ref={g=>{pins.current[i]=g}}>
+          <Html center zIndexRange={[9,5]}>
+            <button type="button" className="anatomy-pin" title={name} aria-label={name}
+              onPointerEnter={()=>locked.current=true} onPointerLeave={()=>locked.current=false}
+              aria-pressed={settings.focus===i} onPointerDown={e=>e.stopPropagation()}
+              onClick={e=>{e.stopPropagation();settings.inspect(i)}}>{i+1}</button>
+          </Html>
+        </group>)}
+    </mesh>
   );
 };

@@ -1,183 +1,104 @@
-import React, { Suspense, useRef, useState, Component, type ReactNode } from "react";
-import { Canvas } from "@react-three/fiber";
-import { OrbitControls, Sparkles, Float } from "@react-three/drei";
-import { EffectComposer, Bloom, ChromaticAberration, Vignette } from "@react-three/postprocessing";
-import * as THREE from "three";
-import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { RotateCcw, Activity, Move3d } from "lucide-react";
+import React, { Component, Suspense, useLayoutEffect, useRef, useState } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { OrbitControls, PerformanceMonitor } from "@react-three/drei";
+import type { OrbitControls as Controls } from "three-stdlib";
+
+import WebGL from "three/examples/jsm/capabilities/WebGL.js";
+import gsap from "gsap";
+import { useReducedMotion } from "../../hooks/useReducedMotion";
+import { landmarks, type Inspection } from "./landmarks";
 import { ParticleHeart } from "./ParticleHeart";
 
 interface HeroSceneProps {
+  offscreen?: boolean;
   progress?: number;
   introActive?: boolean;
   showControls?: boolean;
+  settings?: Inspection;
 }
 
-class CanvasErrorBoundary extends Component<
-  { children: ReactNode },
-  { hasError: boolean }
-> {
-  constructor(props: { children: ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="flex h-full w-full items-center justify-center rounded-2xl border border-[rgba(255,255,255,0.08)] bg-[#0B0B12]/60 text-center p-6">
-          <div className="space-y-2">
-            <Activity className="h-8 w-8 text-[#8655FF] mx-auto animate-pulse" />
-            <p className="font-mono text-[12px] text-[#A1A1B0]">
-              WebGL Spatial Renderer Fallback Active
-            </p>
-          </div>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
+function Poster() {
+  return <img className="absolute inset-0 h-full w-full object-contain" src="/models/heart-preview.webp" alt="Anatomical heart, anterior view" />;
 }
 
-export const HeroScene: React.FC<HeroSceneProps> = ({
-  progress = 1.0,
-  introActive = false,
-  showControls = true,
-}) => {
-  const controlsRef = useRef<OrbitControlsImpl | null>(null);
-  const [pulseCount, setPulseCount] = useState(0);
-  const [hovered, setHovered] = useState(false);
+class CanvasErrorBoundary extends Component<React.PropsWithChildren, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? <Poster /> : this.props.children; }
+}
 
-  const handleResetOrbit = () => {
-    if (controlsRef.current) {
-      controlsRef.current.reset();
+const defaults:Inspection={mode:"Tissue",cut:0,ef:58,bpm:72,color:"#3ddc97",pins:false,focus:-1,home:0,
+  inspect:()=>{},beat:()=>performance.now()*.0012,pulse:{current:-5000}};
+// A positive render priority skips the GPU draw while beat and rotation still advance.
+function SkipOffscreenDraw() {
+  useFrame(() => {}, 1);
+  return null;
+}
+
+export function HeroScene({ introActive, settings=defaults, offscreen }: HeroSceneProps) {
+  const [canRender] = useState(() => WebGL.isWebGL2Available());
+  const reset = useRef(false);
+  const controls = useRef<Controls>(null);
+  const [ready, setReady] = useState(false);
+  const [dpr, setDpr] = useState(Math.min(window.devicePixelRatio, window.innerWidth < 700 ? 1.25 : 1.6));
+
+  const pause = useRef(0);
+  useLayoutEffect(() => {
+    if (introActive) {
+      controls.current?.reset();
+      pause.current = 0;
     }
-  };
+  }, [introActive]);
 
-  const handleTriggerPulse = () => {
-    setPulseCount((c) => c + 1);
-  };
-
+  const reduced=useReducedMotion();
+  useLayoutEffect(()=>{
+    const orbit=controls.current;
+    if(!orbit || !ready) return;
+    const mark=landmarks[settings.focus];
+    const [x,y,z]=mark?.at ?? [0,0,0];
+    reset.current=true;
+    pause.current=performance.now()+1600;
+    const tl=gsap.timeline({defaults:{duration:reduced?0:.9,ease:"power3.inOut"}});
+    tl.to(orbit.target,{x,y,z},0).to(orbit.object.position,{x,y,z:z+(mark?2.65:4.7)},0);
+    return ()=>{tl.kill()};
+  },[settings.home,settings.focus,ready,reduced,settings.pins]);
+  if (!canRender) return <Poster />;
   return (
-    <div
-      data-no-swipe="true"
-      onPointerEnter={() => setHovered(true)}
-      onPointerLeave={() => setHovered(false)}
-      className="relative h-full w-full pointer-events-auto cursor-grab active:cursor-grabbing select-none"
-    >
+    <div data-no-swipe="true" className="relative h-full w-full cursor-grab active:cursor-grabbing"
+      role="group" aria-label="Simulated anatomical heart. Drag to rotate, double click to reset."
+      onDoubleClick={() => {
+        settings.inspect(-1);
+        reset.current = true;
+        pause.current = performance.now() + 1600;
+      }}>
       <CanvasErrorBoundary>
-        <Canvas
-          camera={{ position: [0.35, 0.05, 3.8], fov: 46 }}
-          dpr={[1, 2]}
-          gl={{
-            antialias: true,
-            alpha: true,
-            powerPreference: "high-performance",
-          }}
-        >
-          <color attach="background" args={["#050507"]} />
-          <ambientLight intensity={0.35} />
-          <pointLight position={[5, 5, 5]} intensity={1.6} color="#8655FF" />
-          <pointLight position={[-5, -3, 2]} intensity={1.1} color="#4C8DFF" />
-          <pointLight position={[0, -4, 3]} intensity={0.6} color="#7FD6FF" />
-
-          {/* Ambient Spatial Stardust Depth */}
-          <Sparkles
-            count={55}
-            scale={[7, 5, 4]}
-            size={1.6}
-            speed={0.35}
-            opacity={0.35}
-            color="#A78BFA"
-          />
-
+        {!ready && <div className="heart-loader" role="status" aria-label="Preparing 3D anatomy"><Poster />
+          <svg viewBox="0 0 160 220" fill="none" aria-hidden>
+            {Array.from({length:10},(_,i)=><path key={i} transform={`translate(80 0) scale(${1-i*.094} 1) translate(-80 0)`}
+              d="M98 207C71 200 15 152 16 99Q17 65 48 53L43 22L55 19L66 47Q74 23 86 26L87 10H97L97 28Q125 35 122 59L150 66L146 79L125 75Q153 161 98 207Z"/>)}
+          </svg></div>}
+        <Canvas onCreated={({gl})=>{gl.localClippingEnabled=true}} resize={{ offsetSize: true }} camera={{ position: [0, 0, 4.7], fov: 28 }} dpr={dpr}
+          gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+          fallback={<Poster />}>
+          {offscreen && <SkipOffscreenDraw />}
+          <hemisphereLight args={["#fff1e9", "#978799", 1.1]} />
+          <directionalLight position={[-3, 5, 4]} intensity={2.25} color="#ffede1" />
+          <directionalLight position={[0, -3, 4]} intensity={1.3} color="#ffdbcd" />
+          <directionalLight position={[4, 1, 2]} intensity={1.2} color="#c5dcff" />
+          <directionalLight position={[3, 3, -3]} intensity={3.2} color="#a1dfff" />
+          <directionalLight position={[-4, -1, -2]} intensity={2.2} color="#ffa294" />
           <Suspense fallback={null}>
-            <Float
-              speed={introActive ? 0 : 1.4}
-              rotationIntensity={introActive ? 0 : 0.12}
-              floatIntensity={introActive ? 0 : 0.18}
-            >
-              <ParticleHeart
-                progress={progress}
-                introActive={introActive}
-                pulseTriggerCount={pulseCount}
-                hovered={hovered}
-                onPulseClick={handleTriggerPulse}
-              />
-            </Float>
+            <ParticleHeart introActive={introActive} pause={pause} reset={reset} settings={settings} onReady={setReady} />
           </Suspense>
-
-          {/* Interactive 3D Orbit & Pinch/Scroll Zoom */}
-          {!introActive && (
-            <OrbitControls
-              ref={controlsRef}
-              makeDefault
-              enableDamping
-              dampingFactor={0.055}
-              enablePan={false}
-              rotateSpeed={0.65}
-              zoomSpeed={0.6}
-              minDistance={2.5}
-              maxDistance={5.8}
-              minPolarAngle={Math.PI * 0.25}
-              maxPolarAngle={Math.PI * 0.78}
-            />
-          )}
-
-          {/* Postprocessing pipeline */}
-          <EffectComposer multisampling={0}>
-            <Bloom
-              intensity={hovered ? 0.9 : 0.75}
-              luminanceThreshold={0.52}
-              luminanceSmoothing={0.9}
-              mipmapBlur
-            />
-            <ChromaticAberration
-              offset={new THREE.Vector2(0.0011, 0.0011)}
-              radialModulation={false}
-              modulationOffset={0}
-            />
-            <Vignette eskil={false} offset={0.32} darkness={0.65} />
-          </EffectComposer>
+          <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.075}
+            enabled={!introActive} enablePan={false} rotateSpeed={0.55}
+            enableZoom minDistance={2.5} maxDistance={5.8} minPolarAngle={1.1} maxPolarAngle={2.04}
+            onStart={() => { pause.current = Infinity; }}
+            onEnd={() => { pause.current = performance.now() + 1600; }} />
+          <PerformanceMonitor bounds={() => [32, 55]} onDecline={() => setDpr(d => Math.max(1, d - 0.25))}
+            onIncline={() => setDpr(d => Math.min(window.devicePixelRatio, 1.5, d + 0.15))} />
         </Canvas>
       </CanvasErrorBoundary>
-
-      {/* Interactive 3D Viewport Controls Overlay */}
-      {showControls && !introActive && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-30 flex items-center justify-center gap-2 px-4">
-          <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-[rgba(255,255,255,0.1)] bg-[#0B0B12]/80 px-3 py-1.5 backdrop-blur-xl shadow-lg">
-            <span className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[10px] text-[#A1A1B0] pr-2 border-r border-[rgba(255,255,255,0.1)]">
-              <Move3d className="h-3 w-3 text-[#7FD6FF]" />
-              <span>Drag Orbit · Scroll Zoom</span>
-            </span>
-
-            <button
-              type="button"
-              onClick={handleTriggerPulse}
-              className="flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10px] text-[#F5F5F7] hover:bg-[rgba(134,85,255,0.22)] hover:text-white transition-colors cursor-pointer"
-              title="Trigger Systolic Shockwave"
-            >
-              <Activity className="h-3 w-3 text-[#FF4D6D]" />
-              <span>Systolic Pulse</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleResetOrbit}
-              aria-label="Reset 3D Camera Orbit"
-              className="flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] text-[#A1A1B0] hover:bg-[rgba(255,255,255,0.08)] hover:text-[#F5F5F7] transition-colors cursor-pointer"
-              title="Reset 3D Camera"
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span className="hidden sm:inline">Reset</span>
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
-};
+}
