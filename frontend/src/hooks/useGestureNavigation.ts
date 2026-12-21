@@ -36,6 +36,7 @@ export function useGestureNavigation({
           target.tagName === "TEXTAREA" ||
           target.isContentEditable);
 
+      if(document.querySelector('[role="dialog"]') || document.fullscreenElement) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         onToggleCommandPalette?.();
@@ -50,7 +51,10 @@ export function useGestureNavigation({
     };
 
     const handleTouchStart = (e: TouchEvent) => {
-      if (disabled || e.touches.length !== 1) return;
+      if (disabled || e.touches.length !== 1 || document.querySelector('[role="dialog"]')) {
+        touchStartRef.current.blocked=true;
+        return;
+      }
       const target = e.target as HTMLElement | null;
       const blocked = Boolean(
         target?.closest("canvas, input[type='range'], [data-no-swipe='true']")
