@@ -1,3 +1,4 @@
+import { notify } from "../Feedback";
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X, Video, Cpu, Scan, Activity, CheckCircle2, Copy, Check } from "lucide-react";
@@ -85,9 +86,11 @@ export const PipelineModal: React.FC<PipelineModalProps> = ({ isOpen, onClose })
   }, [isOpen, onClose]);
 
   const handleCopySnippet = () => {
-    navigator.clipboard?.writeText(currentStep.codeSnippet).catch(() => {});
+    navigator.clipboard?.writeText(currentStep.codeSnippet).then(()=>{
+    notify("PyTorch kernel copied");
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
+    }).catch(()=>notify("Clipboard unavailable")) ?? notify("Clipboard unavailable");
   };
 
   return (

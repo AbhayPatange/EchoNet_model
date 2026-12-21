@@ -151,6 +151,11 @@ export const EchoCanvasViewer: React.FC<EchoCanvasViewerProps> = ({
       loadedHeatSrcRef.current = undefined;
     }
 
+    // StrictMode remounts and overlay changes may leave a pending decode
+    // with a callback from an earlier, cancelled draw.
+    for(const image of [frameImgRef.current, heatImgRef.current]){
+      if(image && !image.complete) image.onload=image.onerror=drawCanvas;
+    }
     drawCanvas();
 
     return () => {

@@ -18,6 +18,7 @@ import type { BackendHealthStatus } from "../lib/api";
 export type ScreenId = "start" | "upload" | "processing" | "dashboard";
 
 interface NavbarProps {
+  highlightRef: React.Ref<HTMLSpanElement>;
   currentScreen: ScreenId;
   onNavigate: (screen: ScreenId) => void;
   onOpenValidation: () => void;
@@ -30,6 +31,7 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
+  highlightRef,
   currentScreen,
   onNavigate,
   onOpenValidation,
@@ -46,7 +48,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: "start", number: "1", title: "Overview" },
     { id: "upload", number: "2", title: "Upload" },
     { id: "processing", number: "3", title: "Processing" },
-    { id: "dashboard", number: "4", title: "Clinical Report" },
+    { id: "dashboard", number: "4", title: "Report" },
   ];
 
   const getStepStatus = (stepId: ScreenId) => {
@@ -60,8 +62,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="no-print fixed top-0 left-0 right-0 z-40 h-16 border-b border-[rgba(255,255,255,0.08)] bg-[#050507]/90 backdrop-blur-[24px]">
-      <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+    <header className="echo-header no-print fixed top-0 left-0 right-0 z-40 h-16 border-b border-[rgba(255,255,255,0.08)] bg-[#050507]/90 backdrop-blur-[24px]">
+      <div className="mx-auto flex h-full max-w-[1720px] items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Brand Wordmark */}
         <button
           type="button"
@@ -70,7 +72,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         >
           <div className="relative flex size-9 items-center justify-center rounded-xl border border-[rgba(134,85,255,0.35)] bg-[rgba(134,85,255,0.1)] shadow-[0_0_16px_rgba(134,85,255,0.2)] transition-transform group-hover:scale-105">
             <Activity className="size-4 text-[#8655FF]" />
-            <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-[#3DDC97]" />
+            <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-current" style={{color:backendStatus?.online?"#3DDC97":"#a1a1b0"}} />
           </div>
           <div className="flex flex-col">
             <span className="text-[15px] font-medium tracking-tight text-[#F5F5F7]">
@@ -82,11 +84,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </button>
 
-        {/* Center 4-Step Clinical Breadcrumb Stepper with Sliding Spring Pill */}
+        {/* Keep one highlight mounted so interrupted slides can resume in place. */}
         <nav
           aria-label="Diagnostic Workflow Steps"
-          className="hidden md:flex items-center gap-1 rounded-full border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] px-2.5 py-1.5 backdrop-blur-md"
+          className="relative hidden xl:flex items-center gap-1 rounded-full border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] px-2.5 py-1.5 backdrop-blur-md"
         >
+          <span ref={highlightRef} aria-hidden="true"
+            className="pointer-events-none absolute left-0 rounded-full border border-[#8655FF]/50 bg-[#8655FF]/20 shadow-[0_0_14px_rgba(134,85,255,0.3)]" />
           {workflowSteps.map((step, idx) => {
             const status = getStepStatus(step.id);
             const isClickable =
@@ -110,13 +114,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                       : "text-[#A1A1B0]/60 cursor-not-allowed"
                   }`}
                 >
-                  {status === "active" && (
-                    <motion.span
-                      layoutId="nav-active-step"
-                      transition={{ type: "spring", stiffness: 360, damping: 30 }}
-                      className="absolute inset-0 rounded-full border border-[#8655FF]/50 bg-[#8655FF]/20 shadow-[0_0_14px_rgba(134,85,255,0.3)]"
-                    />
-                  )}
                   <span
                     className={`relative z-10 flex size-4 items-center justify-center rounded-full font-mono text-[10px] ${
                       status === "active"
@@ -139,7 +136,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </nav>
 
         {/* Right Action Suite */}
-        <div className="hidden lg:flex items-center gap-2">
+        <div className="hidden xl:flex items-center gap-2">
           {backendStatus && (
             <button
               type="button"
@@ -237,7 +234,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Mobile Controls */}
-        <div className="flex md:hidden items-center gap-2">
+        <div className="flex xl:hidden items-center gap-2">
           {onOpenCommandPalette && (
             <button
               type="button"
@@ -277,7 +274,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="border-b border-[rgba(255,255,255,0.08)] bg-[#0B0B12]/98 backdrop-blur-2xl p-4 md:hidden shadow-2xl space-y-3"
+            className="border-b border-[rgba(255,255,255,0.08)] bg-[#0B0B12]/98 backdrop-blur-2xl p-4 xl:hidden shadow-2xl space-y-3"
           >
             <div className="space-y-1">
               <span className="font-mono text-[10px] text-[#A1A1B0] uppercase px-2">

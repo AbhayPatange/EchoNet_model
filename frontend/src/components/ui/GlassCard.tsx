@@ -72,6 +72,7 @@ export const GlassCard: React.FC<GlassCardProps> = ({
     <div
       ref={cardRef}
       data-slot="glass-card"
+      data-interactive={interactive || undefined}
       onMouseMove={(e) => applyPointerEffect(e.clientX, e.clientY)}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={resetPointerEffect}
