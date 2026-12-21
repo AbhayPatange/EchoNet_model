@@ -4,13 +4,18 @@ EchoCard-AI Offline Cohort Batch Evaluator
 Computes Mean Absolute Error (MAE), Root Mean Square Error (RMSE),
 Pearson Correlation Coefficient (r), and Coefficient of Determination (R2).
 """
-import os
-import argparse
 import numpy as np
 
+
 def calculate_clinical_metrics(y_true, y_pred):
+    """Compute regression and <=5% clinical tolerance metrics for LVEF arrays."""
     y_true = np.asarray(y_true, dtype=np.float64)
     y_pred = np.asarray(y_pred, dtype=np.float64)
+
+    if y_true.size == 0 or y_pred.size == 0:
+        raise ValueError("y_true and y_pred must be non-empty.")
+    if y_true.shape != y_pred.shape:
+        raise ValueError(f"Shape mismatch: y_true {y_true.shape} != y_pred {y_pred.shape}.")
 
     errors = np.abs(y_true - y_pred)
     mae = np.mean(errors)
@@ -27,7 +32,7 @@ def calculate_clinical_metrics(y_true, y_pred):
     ss_tot = np.sum((y_true - np.mean(y_true)) ** 2)
     r2 = 1.0 - (ss_res / ss_tot) if ss_tot > 0 else 0.0
 
-    # Clinical consensus threshold (< 5% error)
+    # Clinical consensus threshold (<= 5% error)
     pct_within_5 = (np.sum(errors <= 5.0) / len(errors)) * 100.0
 
     return {
@@ -35,8 +40,9 @@ def calculate_clinical_metrics(y_true, y_pred):
         "RMSE": round(float(rmse), 2),
         "Pearson_r": round(float(r), 3),
         "R2": round(float(r2), 3),
-        "Within_5_pct": round(float(pct_within_5), 1)
+        "Within_5_pct": round(float(pct_within_5), 1),
     }
+
 
 if __name__ == "__main__":
     print("=== EchoCard-AI Standalone Metrics Benchmark ===")
@@ -45,17 +51,3 @@ if __name__ == "__main__":
     results = calculate_clinical_metrics(sample_true, sample_pred)
     for k, v in results.items():
         print(f"  * {k}: {v}")
-
-# Evaluation metric routines validated.
-
-# Batch evaluation metric summary validated.
-
-# Pearson r and R2 summary helpers ready.
-
-# Clinical consensus threshold check ready.
-
-# Batch RMSE calculation verified.
-
-# Cohort clinical evaluation summary ready.
-
-# MAE and Pearson correlation helpers verified.
