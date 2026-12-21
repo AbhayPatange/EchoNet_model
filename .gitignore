@@ -37,6 +37,20 @@ research_papers/
 *.pdf
 generate_templated_pptx.py
 
+# Test caches
+.pytest_cache/
+.coverage
+coverage/
+
+# Office temp/backup files
+~$*.docx
+*.docx.bak
+
+# Local environment secrets
+.env
+.env.*
+!.env.example
+
 # OS files
 .DS_Store
 Thumbs.db
