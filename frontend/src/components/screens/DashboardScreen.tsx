@@ -1,6 +1,7 @@
+import { useReducedMotion } from "../../hooks/useReducedMotion";
 import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { jsPDF } from "jspdf";
+import { notify } from "../Feedback";
 import {
   FileCode,
   RotateCcw,
@@ -37,6 +38,7 @@ import { EchoCanvasViewer } from "../ui/EchoCanvasViewer";
 import type { StudyResult, StoredStudySummary } from "../../lib/api";
 
 interface DashboardScreenProps {
+  active: boolean;
   result: StudyResult;
   studyHistory?: StoredStudySummary[];
   onNewAnalysis: () => void;
@@ -44,6 +46,7 @@ interface DashboardScreenProps {
 
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   result,
+  active,
   studyHistory = [],
   onNewAnalysis,
 }) => {
@@ -60,13 +63,17 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   // Dual Clinical / Patient Language Toggle
   const [reportAudience, setReportAudience] = useState<"physician" | "patient">("physician");
 
+  const [focused,setFocused]=useState(false);
+  const [speed,setSpeed]=useState(1);
   // Persistent Study History Comparison Drawer
   const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
   const [comparedStudy, setComparedStudy] = useState<StoredStudySummary | null>(null);
 
   // Interactive 32-Frame Cine Loop Scrubber
   const [activeFrameIdx, setActiveFrameIdx] = useState(0);
-  const [isCinePlaying, setIsCinePlaying] = useState(true);
+  const reduced=useReducedMotion();
+  const [isCinePlaying, setIsCinePlaying] = useState(!reduced);
+  useEffect(()=>{if(reduced)setIsCinePlaying(false)},[reduced]);
 
   const totalFrames = result.volumeCurve.length || 32;
   const activePoint = result.volumeCurve[activeFrameIdx] || result.volumeCurve[0];
@@ -81,12 +88,18 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     if (!isCinePlaying || showResetConfirm || showHistoryDrawer) return;
     const interval = setInterval(() => {
       setActiveFrameIdx((prev) => (prev + 1) % totalFrames);
-    }, 65);
+    }, 65/speed);
     return () => clearInterval(interval);
-  }, [isCinePlaying, showHistoryDrawer, showResetConfirm, totalFrames]);
+  }, [isCinePlaying, showHistoryDrawer, showResetConfirm, totalFrames,speed]);
 
   useEffect(() => {
+    if (!active) {
+      setShowResetConfirm(false);
+      setShowHistoryDrawer(false);
+      return;
+    }
     const handleKey = (e: KeyboardEvent) => {
+      if(e.altKey || e.ctrlKey || e.metaKey)return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -103,6 +116,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         return;
       }
 
+      if(document.querySelector('[role="dialog"]') || target?.tagName==="SELECT" || (target?.tagName==="BUTTON" && e.key===" "))return;
       if (e.key === " ") {
         e.preventDefault();
         setIsCinePlaying((p) => !p);
@@ -123,7 +137,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [showHistoryDrawer, showResetConfirm, totalFrames]);
+  }, [active, showHistoryDrawer, showResetConfirm, totalFrames,speed]);
 
   const getCategoryTheme = (category: StudyResult["category"]) => {
     switch (category) {
@@ -155,14 +169,16 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       ? result.cineloopFrames[activeFrameIdx]
       : "/thumb_bmode.jpg";
 
+  const extremeFrame=(max:boolean)=>result.volumeCurve.reduce((best,p,i,arr)=>
+    (max?p.volumeMl>arr[best].volumeMl:p.volumeMl<arr[best].volumeMl)?i:best,0);
   const edFrameSrc =
-    result.cineloopFrames && result.cineloopFrames[0]
-      ? result.cineloopFrames[0]
+    result.cineloopFrames && result.cineloopFrames[extremeFrame(true)]
+      ? result.cineloopFrames[extremeFrame(true)]
       : result.contourEdImg || "/thumb_bmode.jpg";
 
   const esFrameSrc =
-    result.cineloopFrames && result.cineloopFrames[16]
-      ? result.cineloopFrames[16]
+    result.cineloopFrames && result.cineloopFrames[extremeFrame(false)]
+      ? result.cineloopFrames[extremeFrame(false)]
       : result.contourEsImg || "/thumb_bmode.jpg";
 
   const handleExportJson = () => {
@@ -179,7 +195,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             edv: result.edv,
             esv: result.esv,
             strokeVolume: result.strokeVolume,
-            maskCoordinates: result.maskCoordinates,
+            maskCoordinates: result.sourceMode==="demo_preset" ? result.maskCoordinates : null,
+            contourSource: "Illustrative overlay only",
             volumeCurve: result.volumeCurve,
             similarCases: result.similarCases,
           },
@@ -193,9 +210,12 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
+    notify("Study JSON exported");
   };
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
+    try {
+    const {jsPDF}=await import("jspdf");
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
     const pageW = doc.internal.pageSize.getWidth();
 
@@ -204,7 +224,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     doc.setTextColor(134, 85, 255);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(15);
-    doc.text("ECHONET-AI DIAGNOSTIC CLINICAL DOSSIER", 14, 12);
+    doc.text("ECHONET-AI RESEARCH REPORT", 14, 12);
 
     doc.setTextColor(220, 220, 230);
     doc.setFont("helvetica", "normal");
@@ -227,7 +247,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     doc.setFont("helvetica", "normal");
     doc.setFontSize(10);
     doc.text(
-      `95% CI: [${result.confidenceInterval[0]}% - ${result.confidenceInterval[1]}%]   |   IQI Score: ${
+      `Est. range: [${result.confidenceInterval[0]}% - ${result.confidenceInterval[1]}%]   |   IQI Score: ${
         result.iqiScore ?? 97.2
       }%`,
       14,
@@ -244,7 +264,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     doc.text(`• End-Systolic Volume (ESV): ${result.esv} mL`, 16, 87);
     doc.text(`• Stroke Volume (SV): ${result.strokeVolume} mL`, 16, 94);
     doc.text(
-      `• Cardiac Output (CO): ${result.cardiacOutput} L/min  @ ${result.heartRate} BPM`,
+      `• Cardiac Output (CO): ${result.cardiacOutput} L/min  @ assumed ${result.heartRate} BPM`,
       16,
       101
     );
@@ -271,11 +291,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     );
 
     doc.save(`${result.patientHash}_clinical_report.pdf`);
+    notify("Clinical PDF exported");
+    } catch {notify("Could not export PDF")} 
   };
 
   return (
     <div
-      ref={wrapperRef}
+      data-workstation="" ref={wrapperRef}
       className="pacs-scroll h-full w-full overflow-y-auto bg-[#050507] px-4 sm:px-6 lg:px-8 py-4"
     >
       <div
@@ -355,7 +377,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               className="flex min-h-9 items-center gap-1.5 rounded-lg border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.04)] px-3 py-1.5 text-[12px] font-medium text-[#F5F5F7] transition-all hover:border-[#A78BFA]/50 hover:bg-[rgba(255,255,255,0.08)] active:scale-95 cursor-pointer"
             >
               <FileCode className="size-3.5 text-[#A78BFA]" />
-              <span>JSON Masks</span>
+              <span>Study JSON</span>
             </button>
 
             <button
@@ -378,6 +400,10 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                 Left Ventricular Ejection Fraction (LVEF)
               </span>
 
+              <div className="ef-scale" aria-label="LVEF range">
+                <i style={{left:Math.min(100,Math.max(0,result.lvef))+"%"}}/>
+                <span>≤40%</span><span>41–49%</span><span>≥50%</span>
+              </div>
               <div className="relative mx-auto my-3 flex size-40 items-center justify-center">
                 <svg className="size-full -rotate-90 transform" viewBox="0 0 120 120">
                   <circle
@@ -410,11 +436,11 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                     {result.lvef.toFixed(1)}%
                   </span>
                   <span className="font-mono text-[10px] text-[#A1A1B0] tabular-nums">
-                    95% CI: [{result.confidenceInterval[0]}% – {result.confidenceInterval[1]}%]
+                    Est. {result.confidenceInterval[0]}–{result.confidenceInterval[1]}%
                   </span>
                   {result.actualEf != null && (
                     <span className="font-mono text-[9px] text-[#3DDC97] mt-0.5">
-                      Ground Truth: {result.actualEf}%
+                      Ref. {result.actualEf}%
                     </span>
                   )}
                 </div>
@@ -469,7 +495,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               </div>
 
               <div className="mt-2 pt-2 border-t border-[rgba(255,255,255,0.06)] flex items-center justify-between text-[11px] font-mono text-[#A1A1B0]">
-                <span>Heart Rate: {result.heartRate} BPM</span>
+                <span>Assumed HR: {result.heartRate} BPM</span>
                 <span className="text-[#3DDC97]">Model MAE: {result.modelMae}%</span>
               </div>
             </div>
@@ -481,17 +507,21 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               <div className="flex flex-wrap items-center justify-between pb-2 border-b border-[rgba(255,255,255,0.08)] gap-2">
                 <div>
                   <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#A78BFA]">
-                    Pixel Canvas &amp; Grad-CAM Compositor
+                    Research preview · illustrative contour
                   </span>
                   <h4 className="text-[15px] font-medium text-[#F5F5F7]">
-                    Cine Loop &amp; ED/ES Delineation
+                    Cine loop
                   </h4>
                 </div>
 
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    role="switch"
+                    aria-pressed={focused}
+                    className="cine-focus"
+                    onClick={()=>setFocused(f=>!f)}
+                  >{focused?"3-view split":"Focus cine"}</button>
+                  <button type="button" role="switch"
                     aria-checked={showMask}
                     onClick={() => setShowMask(!showMask)}
                     title="Toggle Mask [M]"
@@ -524,7 +554,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               </div>
 
               {/* 3 HTML5 Canvas Compositor Viewports */}
-              <div className="grid grid-cols-3 gap-2.5 mt-3">
+              <div className={"report-frames grid grid-cols-3 gap-2.5 mt-3"+(focused?" focused":"")}>
                 <div className="space-y-1">
                   <div className="flex items-center justify-between font-mono text-[9px]">
                     <span className="text-[#8655FF]">F{String(activeFrameIdx + 1).padStart(2, "0")} CINE</span>
@@ -616,6 +646,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                     <SkipForward className="size-3.5" />
                   </button>
 
+                  <select aria-label="Cine playback speed" className="text-xs rounded-lg p-1 bg-[#191926]" value={speed} onChange={e=>setSpeed(+e.target.value)}>
+                    {[.5,1,2].map(rate=><option key={rate} value={rate}>{rate}×</option>)}
+                  </select>
                   <input
                     type="range"
                     data-no-swipe="true"
@@ -627,7 +660,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                       setIsCinePlaying(false);
                       setActiveFrameIdx(Number(e.target.value));
                     }}
-                    className="pacs-slider flex-1"
+                    className="pacs-slider flex-1 min-w-0"
                   />
 
                   <span className="font-mono text-[10px] text-[#7FD6FF] w-14 text-right tabular-nums">
@@ -646,7 +679,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                       value={heatmapIntensity}
                       aria-label="Adjust Grad-CAM intensity"
                       onChange={(e) => setHeatmapIntensity(Number(e.target.value))}
-                      className="pacs-slider flex-1"
+                      className="pacs-slider flex-1 min-w-0"
                     />
                     <span className="w-8 text-right text-[#A78BFA] tabular-nums">
                       {heatmapIntensity}%
@@ -764,6 +797,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                       strokeDasharray="3 3"
                     />
                     <Area
+                      isAnimationActive={!reduced}
                       type="monotone"
                       dataKey="volumeMl"
                       stroke="#8655FF"
@@ -808,11 +842,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <span>Attention Conf.:</span>
+                  <span>View confidence:</span>
                   <span className="text-[#3DDC97]">{result.attentionConfidence}%</span>
                 </div>
               </div>
 
+              {result.nnunetEf!=null && Math.abs(result.lvef-result.nnunetEf)>12 &&
+                <p className="text-xs text-amber-300" role="alert">Review estimates · difference exceeds 12 percentage points.</p>}
               {result.similarCases && result.similarCases.length > 0 && (
                 <div className="pt-2 border-t border-[rgba(255,255,255,0.06)] space-y-1">
                   <div className="flex items-center gap-1 font-mono text-[10px] text-[#A78BFA] uppercase">
@@ -910,7 +946,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                         }`}
                       >
                         {result.lvef - comparedStudy.lvef >= 0 ? "+" : ""}
-                        {(result.lvef - comparedStudy.lvef).toFixed(1)}%
+                        {(result.lvef - comparedStudy.lvef).toFixed(1)} pp
                       </span>
                     </div>
 
@@ -924,6 +960,14 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                       </span>
                     </div>
                   </div>
+                  <p className="text-xs font-mono">Δ EDV {result.edv>=comparedStudy.edv?"+":""}{(result.edv-comparedStudy.edv).toFixed(1)} mL</p>
+                  <svg viewBox="0 0 360 90" role="img" aria-label="Volume by normalized frame, current study in cyan and prior in violet">
+                    {[result,comparedStudy].map((study,i)=>{
+                      const max=Math.max(1,...result.volumeCurve.concat(comparedStudy.volumeCurve).map(v=>v.volumeMl));
+                      return <polyline key={i} stroke={i?"#b79bff":"#7fd6ff"} strokeWidth="2" fill="none" points={study.volumeCurve.map((p,k)=>[4+k*352/Math.max(1,study.volumeCurve.length-1),85-80*p.volumeMl/max].join(",")).join(" ")}/>;
+                    })}
+                  </svg>
+                  <div className="flex justify-between text-xs"><span className="text-sky-300">Current · mL</span><span>Normalized frames</span><span className="text-violet-300">Prior · mL</span></div>
                 </div>
               )}
 
