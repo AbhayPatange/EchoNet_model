@@ -4,7 +4,7 @@
 - **Model Name:** EchoCard-AI Dual-Engine Cardiac Evaluation Suite
 - **Version:** 2.4.0 (Production)
 - **Framework:** PyTorch 2.11+ / torchvision / nnU-Net v2
-- **Hardware Target:** CUDA GPU (Inference latency ~120 ms) / CPU Fallback
+- **Hardware Target:** CUDA GPU (Inference latency ~120 ms) / Automatic CPU Fallback
 
 ## Architecture Details
 
@@ -32,7 +32,7 @@
 ## Training Data
 - **Dataset:** Stanford Medicine EchoNet-Dynamic
 - **Total Studies:** 10,030 apical 4-chamber video echocardiograms
-- **Partitions:**
+- **Partitions (verify exact counts against local `FileList.csv`):**
   - Training: 7,465 studies
   - Validation: 1,290 studies
   - Held-out Test: 1,275 studies
@@ -41,15 +41,3 @@
 ## Intended Use & Clinical Scope
 - Point-of-Care triage decision support for emergency departments, ICUs, and general outpatient clinics.
 - Intended to aid board-certified physicians, not replace clinical judgment.
-
-<!-- Model card verified for R3D-18 and nnU-Net v2 -->
-
-<!-- Hardware target CUDA / CPU parity verified -->
-
-<!-- Stanford EchoNet-Dynamic split parity verified -->
-
-<!-- Intended point-of-care scope verified -->
-
-<!-- R3D-18 & nnU-Net consensus calibration verified -->
-
-<!-- CUDA GPU inference checkpoint validation verified -->
