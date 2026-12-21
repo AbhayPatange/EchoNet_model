@@ -1,11 +1,17 @@
+import "./workflow-motion.css";
+import { useScreenSlide } from "./hooks/useScreenSlide";
+import { Feedback } from "./components/Feedback";
 import React, { useState, useCallback, useEffect } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { Atmosphere } from "./components/screens/Atmosphere";
+import { motion, AnimatePresence, MotionConfig } from "motion/react";
+import { useReducedMotion } from "./hooks/useReducedMotion";
 import { Navbar, type ScreenId } from "./components/Navbar";
 import { StartScreen } from "./components/screens/StartScreen";
-import { UploadScreen } from "./components/screens/UploadScreen";
+import { UploadScreen, warmReferenceStudies } from "./components/screens/UploadScreen";
 import { ProcessingScreen } from "./components/screens/ProcessingScreen";
-import { DashboardScreen } from "./components/screens/DashboardScreen";
-import { ValidationModal } from "./components/modals/ValidationModal";
+const loadDashboard = () => import("./components/screens/DashboardScreen");
+const DashboardScreen = React.lazy(()=>loadDashboard().then(m=>({default:m.DashboardScreen})));
+const ValidationModal = React.lazy(()=>import("./components/modals/ValidationModal").then(m=>({default:m.ValidationModal})));
 import { PipelineModal } from "./components/modals/PipelineModal";
 import { AboutModal } from "./components/modals/AboutModal";
 import { CommandPalette } from "./components/modals/CommandPalette";
@@ -39,7 +45,32 @@ export const App: React.FC = () => {
   const [forceReplayIntro, setForceReplayIntro] = useState<boolean>(false);
   const [introProgress, setIntroProgress] = useState<number>(0.0);
 
-  const [currentScreen, setCurrentScreen] = useState<ScreenId>("start");
+  const [{ currentScreen, previousScreen }, setRoute] = useState<{
+    currentScreen: ScreenId; previousScreen: ScreenId | null;
+  }>({ currentScreen: "start", previousScreen: null });
+  const [reportVisited, setReportVisited] = useState(false);
+  const [studySession, setStudySession] = useState(0);
+  const setCurrentScreen = useCallback((next: ScreenId) => {
+    const navigate = () => setRoute(route => route.currentScreen === next ? route : {
+      currentScreen: next, previousScreen: route.currentScreen,
+    });
+    if (next === "dashboard") {
+      // Keep the current panels visible while the first lazy report loads.
+      React.startTransition(() => {
+        setReportVisited(true);
+        navigate();
+      });
+    } else {
+      if (next === "upload") setStudySession(id => id || 1);
+      navigate();
+    }
+  }, []);
+  const [reportReady, setReportReady] = useState(false);
+  const fromInference = reportReady && currentScreen === "dashboard";
+  useEffect(() => {
+    if (currentScreen !== "dashboard") setReportReady(false);
+    if (currentScreen === "processing") void loadDashboard().catch(() => {});
+  }, [currentScreen]);
   const [selectedPreset, setSelectedPreset] = useState<ClinicalPresetId>("normal");
   const [selectedFileName, setSelectedFileName] = useState<string>(
     "Stanford_EchoNet_00124_A4C_Normal.mp4"
@@ -66,6 +97,7 @@ export const App: React.FC = () => {
     setBackendStatus((prev) => ({ ...prev, checking: true }));
     const health = await checkBackendHealth();
     setBackendStatus(health);
+    if (health.online) warmReferenceStudies();
   }, []);
 
   useEffect(() => {
@@ -138,10 +170,18 @@ export const App: React.FC = () => {
       return updated;
     });
 
-    setCurrentScreen("dashboard");
+    // Keep the completed meter visible while the report bundle resolves.
+    React.startTransition(() => {
+      setReportReady(true);
+      setCurrentScreen("dashboard");
+    });
   }, []);
 
   const handleNewAnalysis = useCallback(() => {
+    setStudySession(id => id + 1);
+    setUploadedFile(null);
+    setBackendSampleName(null);
+    setSelectedFileName("");
     setCurrentScreen("upload");
   }, []);
 
@@ -165,14 +205,20 @@ export const App: React.FC = () => {
     },
   });
 
-  const screenTransition = {
+
+  const reducedMotion = useReducedMotion();
+  const { stage, heartOffscreen, highlightRef } = useScreenSlide(currentScreen, reducedMotion);
+  const loadingReport = <div role="status" className="m-auto">Loading workstation…</div>;
+  const slideExit = { opacity: 0.35, transition: { duration: 0.78, ease: "easeIn" as const } };
+  const screenTransition = reducedMotion ? { initial: false as const, transition: { duration: 0 } } : {
     initial: { opacity: 0, y: 10, scale: 0.992 },
     animate: { opacity: 1, y: 0, scale: 1 },
     exit: { opacity: 0, y: -10, scale: 0.992 },
-    transition: { duration: 0.28, ease: [0.16, 1, 0.3, 1] as const },
+    transition: { duration: 0.32, ease: [0.16, 1, 0.3, 1] as const },
   };
 
   return (
+    <MotionConfig reducedMotion={reducedMotion?"always":"never"}>
     <div className="relative h-screen w-screen overflow-hidden bg-[#050507] text-[#F5F5F7] selection:bg-[#8655FF]/30 selection:text-white">
       {introActive && (
         <IntroOverlay
@@ -183,7 +229,9 @@ export const App: React.FC = () => {
         />
       )}
 
+      <Feedback/>
       <Navbar
+        highlightRef={highlightRef}
         currentScreen={currentScreen}
         onNavigate={(screen) => setCurrentScreen(screen)}
         onOpenValidation={() => setIsValidationOpen(true)}
@@ -195,11 +243,20 @@ export const App: React.FC = () => {
         hasResult={Boolean(analyzedResult)}
       />
 
-      <main className="pt-16 h-screen w-full overflow-hidden">
-        <AnimatePresence mode="wait">
-          {currentScreen === "start" && (
-            <motion.div key="screen-start" {...screenTransition} className="h-full w-full">
+      <main ref={stage} className="workflow-stage relative isolate grid grid-cols-1 grid-rows-1 pt-16 h-screen w-full overflow-hidden">
+        {currentScreen !== "start" && (
+          <div className="workflow-ambient no-print" aria-hidden>
+            <Atmosphere />
+          </div>
+        )}
+        <React.Suspense fallback={loadingReport}>
+        <AnimatePresence mode="sync" custom={fromInference ? "report" : currentScreen}>
+          {/* Keep one scene and simulation clock alive. Hidden screens skip WebGL draws. */}
+            <motion.div key="screen-start" {...screenTransition}
+              data-panel="start" aria-hidden={currentScreen !== "start"}
+              className="screen-overview h-full w-full col-start-1 row-start-1 min-w-0 min-h-0">
               <StartScreen
+                offscreen={heartOffscreen}
                 onStartAnalysis={handleStartAnalysis}
                 onOpenPipeline={() => setIsPipelineOpen(true)}
                 onOpenValidation={() => setIsValidationOpen(true)}
@@ -208,46 +265,57 @@ export const App: React.FC = () => {
                 introActive={introActive}
               />
             </motion.div>
-          )}
 
-          {currentScreen === "upload" && (
-            <motion.div key="screen-upload" {...screenTransition} className="h-full w-full">
+          {/* Only a confirmed New Analysis replaces the mounted study and its playback clock. */}
+          {studySession > 0 && (
+            <motion.div key="screen-upload" {...screenTransition}
+              data-panel="upload" aria-hidden={currentScreen !== "upload"}
+              initial={false}
+              data-return-study={currentScreen === "upload" && previousScreen === "processing" || undefined}
+              className="screen-study h-full w-full col-start-1 row-start-1 min-w-0 min-h-0">
               <UploadScreen
-                onBack={() => setCurrentScreen("start")}
-                backendOnline={backendStatus.online}
+                key={studySession}
+                leaving={currentScreen === "processing"}
                 onProceedToProcessing={handleProceedToProcessing}
               />
             </motion.div>
           )}
 
           {currentScreen === "processing" && (
-            <motion.div key="screen-processing" {...screenTransition} className="h-full w-full">
+            <motion.div key="screen-processing" {...screenTransition}
+              initial={false}
+              variants={{ leaveProcessing: (destination: string) => destination === "report"
+                ? slideExit : screenTransition.exit ?? {} }}
+              exit={reducedMotion ? undefined : "leaveProcessing"}
+              className="h-full w-full col-start-1 row-start-1 min-w-0 min-h-0">
               <ProcessingScreen
                 presetId={selectedPreset}
                 fileName={selectedFileName}
                 uploadedFile={uploadedFile}
                 backendSampleName={backendSampleName}
+                onBack={handleStartAnalysis}
                 onInferenceFinished={handleInferenceFinished}
               />
             </motion.div>
           )}
 
-          {currentScreen === "dashboard" && (
-            <motion.div key="screen-dashboard" {...screenTransition} className="h-full w-full">
-              <DashboardScreen
-                result={analyzedResult}
-                studyHistory={studyHistory}
-                onNewAnalysis={handleNewAnalysis}
-              />
-            </motion.div>
+          {reportVisited && (
+            <div key="screen-dashboard" data-panel="dashboard" aria-hidden={currentScreen !== "dashboard"}
+              data-report-arrival={fromInference || undefined}
+              className="h-full w-full col-start-1 row-start-1 min-w-0 min-h-0">
+              <DashboardScreen key={analyzedResult.id} active={currentScreen === "dashboard"}
+                result={analyzedResult} studyHistory={studyHistory} onNewAnalysis={handleNewAnalysis} />
+            </div>
           )}
         </AnimatePresence>
+        </React.Suspense>
       </main>
 
+      {isValidationOpen && <React.Suspense fallback={<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-black/60">Loading benchmarks…</div>}>
       <ValidationModal
         isOpen={isValidationOpen}
         onClose={() => setIsValidationOpen(false)}
-      />
+      /></React.Suspense>}
 
       <PipelineModal
         isOpen={isPipelineOpen}
@@ -270,6 +338,7 @@ export const App: React.FC = () => {
         hasResult={Boolean(analyzedResult)}
       />
     </div>
+    </MotionConfig>
   );
 };
 

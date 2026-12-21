@@ -311,7 +311,7 @@ export async function checkBackendHealth(): Promise<BackendHealthStatus> {
 
 export async function fetchBackendSamples(): Promise<string[]> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 2000);
+  const timeoutId = setTimeout(() => controller.abort(), 12000);
   try {
     const res = await fetch("/api/samples", { signal: controller.signal });
     clearTimeout(timeoutId);
@@ -367,7 +367,7 @@ function mapBackendResponseToStudyResult(raw: any): StudyResult {
     timestamp: new Date().toISOString().replace("T", " ").substring(0, 16) + " UTC",
     sourceMode: "live_cuda",
     device: String(raw.device ?? "cuda"),
-    inferenceMs: Number(raw.inference_ms ?? 320),
+    inferenceMs: Number(raw.inference_time_ms ?? raw.inference_ms ?? 0),
     iqiScore: Number(raw.image_quality?.iqi_score ?? 97.0),
     snrDb: Number(raw.image_quality?.snr_db ?? 30.4),
     heartRate: hr,
@@ -406,7 +406,7 @@ function mapBackendResponseToStudyResult(raw: any): StudyResult {
     volumeCurve: waveform,
     edFrameSvg: "ed-live",
     esFrameSvg: "es-live",
-    maskCoordinates: CLINICAL_PRESETS.normal.maskCoordinates,
+    maskCoordinates: [],
     cineloopFrames: Array.isArray(raw.all_frames_cineloop) ? raw.all_frames_cineloop : undefined,
     gradcamHeatmapImg: raw.visualizations?.heatmap,
     gradcamOverlayImg: raw.visualizations?.overlay,
@@ -420,6 +420,7 @@ function mapBackendResponseToStudyResult(raw: any): StudyResult {
 export async function runClinicalInference(
   options: {
     file?: File | null;
+    signal?: AbortSignal;
     backendSampleName?: string | null;
     presetId?: ClinicalPresetId;
   },
@@ -427,66 +428,21 @@ export async function runClinicalInference(
 ): Promise<StudyResult> {
   const { file = null, backendSampleName = null, presetId = "normal" } = options;
 
-  onProgress({
-    stage: 1,
-    progressPercent: 25,
-    stageName: "Parsing Spatiotemporal Tensors",
-    description: "Extracting 32 contiguous B-mode frames at 112×112 resolution.",
-  });
-
-  // Attempt live FastAPI CUDA inference when file or backend Stanford sample is provided
   if (file || backendSampleName) {
-    try {
-      await new Promise((r) => setTimeout(r, 220));
-      onProgress({
-        stage: 2,
-        progressPercent: 52,
-        stageName: "Dispatching to FastAPI PyTorch Worker",
-        description: file
-          ? `Streaming ${file.name} to /api/predict (R3D-18 + 3D Grad-CAM)...`
-          : `Loading Stanford sample ${backendSampleName} via /api/predict_sample...`,
-      });
-
-      let response: Response;
-      if (file) {
-        const formData = new FormData();
-        formData.append("file", file);
-        response = await fetch("/api/predict", {
-          method: "POST",
-          body: formData,
-        });
-      } else {
-        response = await fetch(
-          `/api/predict_sample?filename=${encodeURIComponent(backendSampleName!)}`,
-          { method: "POST" }
-        );
-      }
-
-      if (response.ok) {
-        const raw = await response.json();
-        onProgress({
-          stage: 3,
-          progressPercent: 80,
-          stageName: "Delineating Endocardial Contours & Grad-CAM",
-          description: "Extracting 32-frame pixel cine loop and spatial activation heatmaps.",
-        });
-        await new Promise((r) => setTimeout(r, 260));
-        const mapped = mapBackendResponseToStudyResult(raw);
-        onProgress({
-          stage: 4,
-          progressPercent: 100,
-          stageName: "Live CUDA Inference Complete",
-          description: `Predicted LVEF ${mapped.lvef}% on ${mapped.device?.toUpperCase()} in ${mapped.inferenceMs}ms.`,
-          logHint: `LIVE BACKEND VERIFIED (${mapped.device}): LVEF=${mapped.lvef}% in ${mapped.inferenceMs}ms.`,
-        });
-        return mapped;
-      }
-    } catch {
-      // Gracefully fall through to calibrated preset simulation if backend unreachable
+    const form = new FormData();
+    if (file) form.append("file", file);
+    const url = file ? "/api/predict" : "/api/predict_sample?filename=" + encodeURIComponent(backendSampleName!);
+    const response = await fetch(url, {
+      method: "POST", body: file ? form : undefined, signal: options.signal,
+    });
+    const raw = await response.json().catch(() => null);
+    if (!response.ok || !Number.isFinite(raw?.predicted_ef)) {
+      throw new Error(typeof raw?.detail === "string" ? raw.detail : "No prediction returned. Check the model server and retry.");
     }
+    return mapBackendResponseToStudyResult(raw);
   }
 
-  // Fallback calibrated preset progression
+  // Only the explicit demo uses preset progression.
   const stages: ProcessingState[] = [
     {
       stage: 2,

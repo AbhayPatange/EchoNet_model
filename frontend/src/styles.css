@@ -251,3 +251,61 @@ input[type="range"].pacs-slider::-webkit-slider-thumb:hover {
     display: none !important;
   }
 }
+
+body {font-variant-numeric:tabular-nums}
+:focus-visible {outline:2px solid #bfabff!important;outline-offset:3px}
+@media(min-width:1280px) and (max-width:1470px){
+ .echo-header>div{padding-inline:1.4vw}
+ .echo-header nav button,.echo-header>div>div button{padding-inline:8px;white-space:nowrap}
+ .echo-header nav{gap:0}
+}
+@media(prefers-reduced-motion:no-preference){
+ button:enabled:active {scale:.98}
+}
+@media(pointer:coarse){
+ .heart-dock button,.cine-controls button,.study-view button,.echo-header button{min-height:44px}
+}
+
+[data-workstation] .cine-focus {font-size:11px;border-radius:16px;border:1px solid #ffffff36;padding:5px 10px;cursor:pointer}
+.report-frames.focused {display:block;width:min(100%,32vh);margin-inline:auto}
+.report-frames.focused>div:not(:first-child){display:none}
+.report-frames>div>div:has(canvas){height:clamp(105px,17vh,220px)}
+.report-frames canvas {object-fit:contain}
+.report-frames.focused>div>div:has(canvas){height:auto;aspect-ratio:1}
+.ef-scale {display:flex;position:relative;justify-content:space-between;margin:16px auto 4px;width:85%;font:10px "Geist Mono",monospace;color:#c3c5d0}
+.ef-scale:before {position:absolute;content:"";height:4px;top:-8px;left:0;right:0;background:linear-gradient(90deg,#ff4d6d 40%,#e8b84a 40% 50%,#3ddc97 50%);border-radius:5px}
+.ef-scale i {position:absolute;top:-11px;height:10px;width:3px;background:white;box-shadow:0 0 3px #000}
+@media(min-width:1024px) and (max-height:825px) {
+ [data-workstation]{padding:8px 16px}
+ [data-workstation]>div>div:first-child{padding-bottom:6px}
+ [data-workstation] .rounded-2xl.p-4 {padding:10px}
+ [data-workstation] .size-40 {width:116px;height:116px;margin-block:4px}
+ [data-workstation] .size-40 span:first-child {font-size:26px}
+ [data-workstation] .h-36 {height:112px}
+ [data-workstation] .space-y-4>:not(:last-child){margin-bottom:8px}
+ .report-frames.focused {width:min(100%,26vh)}
+}
+
+.heart-loader svg {height:85%;width:80%;position:absolute;stroke:#9edfff;stroke-width:.7;animation:wire-rotate 2.8s linear infinite}
+@keyframes wire-rotate {to{transform:rotateY(360deg)}}
+[data-workstation] .size-40 span {white-space:nowrap}
+[data-workstation] .size-40 span:not(:first-child) {color:#c7cadb}
+[data-workstation] .size-40 span:last-child:not(:first-child){color:#6aebba}
+[data-workstation] .report-frames.focused {width:min(100%,37vh)}
+@media(min-width:1024px) and (max-height:825px){
+ [data-workstation] .size-40{width:138px;height:138px}
+ [data-workstation] .report-frames.focused {width:min(100%,29vh)}
+}
+@media(max-width:700px){
+ [data-workstation] .report-frames:not(.focused){gap:4px}
+ [data-workstation] .report-frames:not(.focused)>div>div:first-child{flex-wrap:wrap;min-height:30px}
+ [data-workstation] .report-frames:not(.focused)>div>div:has(canvas){height:auto;aspect-ratio:1}
+ [data-workstation] .report-frames:not(.focused)>div>div:has(canvas) span{font-size:7px}
+}
+.inference-step progress::-webkit-progress-value{background:#966dff}
+.inference-step progress::-webkit-progress-bar{background:#ffffff22}
+.inference-step progress {border-radius:4px;overflow:hidden}
+.echo-header nav button:enabled {color:#c9c4da}
+.echo-header nav button:disabled {color:#9d98b2}
+.echo-header nav button[aria-current]{color:white}
+.echo-start .ec-atmosphere:before {content:"";position:absolute;inset:0;opacity:.015;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 128 128' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Cpath fill='white' filter='url(%23n)' d='M0 0h128v128H0z'/%3E%3C/svg%3E");background-size:128px}

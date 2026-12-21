@@ -1,0 +1,70 @@
+/* Keep ambient motion behind controls, measurements and echocardiograms. */
+.workflow-ambient {
+  position: absolute;
+  inset: 4rem 0 0;
+  isolation: isolate;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .55;
+}
+.workflow-ambient .ec-light {
+  background: radial-gradient(ellipse at 20% 20%, #523c9459, transparent 52%),
+              radial-gradient(ellipse at 82% 80%, #27617c55, transparent 48%);
+}
+.workflow-stage > div > .pacs-scroll { background-color: transparent; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .workflow-ambient .ec-light { animation: drift-light 14s ease-in-out infinite alternate; }
+  header.no-print::after {
+    content: "";
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    width: 23%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #8acfff96, transparent);
+    pointer-events: none;
+    animation: header-sweep 10s ease-in-out infinite alternate;
+  }
+  header.no-print .lucide-activity { animation: brand-pulse 1.6667s ease-in-out infinite; }
+  .workflow-stage > div > .pacs-scroll button:enabled,
+  header.no-print nav button:enabled {
+    transition-property: color, background-color, border-color, box-shadow, translate;
+    transition-duration: .2s;
+  }
+  @media (hover:hover) {
+    .workflow-stage > div > .pacs-scroll button:enabled:hover { translate: 0 -2px; }
+    .echo-header nav > span[aria-hidden] {
+      transition: transform .24s ease, box-shadow .3s ease;
+    }
+    .echo-header nav > span[aria-hidden]::before {
+      content:""; position:absolute; inset:0; border-radius:inherit; opacity:0;
+      background:radial-gradient(ellipse 65px 26px at var(--tab-light,50%) 0%,#e2d6ff4a,transparent);
+      transition:opacity .24s ease;
+    }
+    .echo-header nav:has(button[data-preview]) > span[aria-hidden]::before {opacity:1}
+    .echo-header nav:has(button[data-preview]:enabled) > span[aria-hidden] {
+      transform:translateY(-2px);
+      box-shadow:inset 0 1px 0 #dfcfff59,0 4px 17px #8655ff5c;
+    }
+    /* Lift the contents without moving the pointer targets. */
+    .echo-header nav button > span {
+      transition:transform .32s cubic-bezier(.2,.8,.25,1),box-shadow .28s ease,color .2s;
+    }
+    .echo-header nav button[data-preview]:enabled > span {transform:translateY(-2px);color:white}
+    .echo-header nav button[data-preview]:enabled > span:first-child {
+      transform:perspective(100px) translateY(-2px) translateZ(9px) rotateY(-14deg);
+      box-shadow:inset 0 1px 0 #ffffff40,0 3px 7px #180a3f99;
+    }
+    .echo-header nav button:enabled:active > span {scale:.96}
+  }
+  .workflow-stage > div > .pacs-scroll button:enabled:active { translate: 0 1px; }
+}
+@keyframes drift-light {
+  from { transform: translate3d(-7%, -4%, 0) scale(1.2); }
+  to { transform: translate3d(7%, 4%, 0) scale(1.2); }
+}
+@keyframes header-sweep { to { transform: translateX(334%); } }
+@keyframes brand-pulse {
+  0%, 23%, 50%, 73%, 100% { scale: 1; }
+  10%, 60% { scale: 1.17; color: #9ee1ff; }
+}

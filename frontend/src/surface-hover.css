@@ -1,0 +1,33 @@
+@media screen and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  [data-hover-position] { position:relative }
+  [data-hover-tilt] {
+    transform:var(--surface-tilt, perspective(850px) rotateX(0deg) rotateY(0deg) translateZ(0));
+    transition:transform .18s cubic-bezier(.22,.75,.28,1), background-color .2s,
+      border-color .2s, color .2s, box-shadow .22s, translate .2s;
+  }
+  [data-hover-tilt][data-surface="out"] { transition-duration:.28s }
+
+  /* A separate light layer leaves existing backgrounds and selected states intact. */
+  [data-surface]:not(.anatomy-pin,.study-source)::after,
+  :is(.anatomy-pin,.study-source)[data-surface]::before {
+    content:"";
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    border-radius:inherit;
+    z-index:1;
+    background:
+      radial-gradient(100px 70px at var(--light-x,50%) var(--light-y,50%), #e6eaff29, transparent),
+      radial-gradient(210px 135px at var(--light-x,50%) var(--light-y,50%), #9368ff24, transparent);
+    box-shadow:inset 0 1px 0 #e4deff40,inset 0 0 0 1px #b99aff45,0 5px 20px #6d43df1c;
+    animation:surface-light-in .18s ease-out;
+    transition:opacity .24s;
+  }
+  [data-hover-rim]::after {
+    mask-image:linear-gradient(black, transparent 14px, transparent calc(100% - 14px), black),
+      linear-gradient(90deg, black, transparent 14px, transparent calc(100% - 14px), black);
+  }
+  [data-surface="out"]::after,
+  :is(.anatomy-pin,.study-source)[data-surface="out"]::before { opacity:0 }
+  @keyframes surface-light-in { from { opacity:0 } }
+}
