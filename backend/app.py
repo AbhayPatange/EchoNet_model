@@ -135,12 +135,3 @@ def predict_sample(filename: str):
     result = process_echocardiogram(str(sample_path(filename)), original_filename=filename)
     result["filename"] = filename
     return result
-
-
-# Clinical FastAPI router endpoints validated.
-
-# Health and prediction routes active.
-
-# FastAPI CORS middleware configuration verified.
-
-# Async upload multipart endpoint verified.
