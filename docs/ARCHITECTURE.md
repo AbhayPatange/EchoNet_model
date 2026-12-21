@@ -6,13 +6,15 @@ EchoCard-AI is an end-to-end clinical PACS diagnostic platform engineered for au
 ```
 +-------------------------------------------------------------------------+
 |                        CLINICAL PACS WORKSTATION                        |
-|        (React 18 + Tailwind CSS + Three.js Particle Heart + GSAP)       |
+|      (React 18 + Tailwind CSS + Three.js 3D Heart + Vite on :3000)      |
 +-------------------------------------------------------------------------+
                                     |
                             HTTP / REST API
+                 (GET/POST /api/preview, POST /api/predict)
                                     v
 +-------------------------------------------------------------------------+
 |                         FASTAPI INFERENCE ENGINE                        |
+|       (Staging Validation: 50 MB Max, Format Check, Frame Decode)       |
 +-------------------------------------------------------------------------+
          |                                                 |
          v                                                 v
@@ -41,30 +43,17 @@ EchoCard-AI is an end-to-end clinical PACS diagnostic platform engineered for au
 |                    TRIAGE TELEMETRY & VECTOR RETRIEVAL                  |
 |    • AHA/ASE Stratification (Normal / Mild / Severe HFrEF)              |
 |    • Continuous Cardiac Cycle Volume Curve (EDV, ESV, Stroke Volume)    |
-|    • FAISS Vector Similarity: Top-5 Historical Case Retrieval           |
+|    • FAISS Vector Similarity: Top-3 Historical Case Retrieval           |
 |    • Automated Clinical PDF Report Generation (Doctor + Patient Plain)  |
 +-------------------------------------------------------------------------+
 ```
 
 ## Data Transformation Pipeline
-1. **Raw Video Input:** Ultrasound stream in DICOM, MP4, or AVI format (typically 30–60 FPS).
-2. **Temporal Resampling:** Cubic spline interpolation uniformly samples exactly 32 frames across complete cardiac cycles.
-3. **Spatial Normalization:** Crops sector boundaries, normalizes pixel intensity, and resizes to `(3, 32, 112, 112)`.
-4. **Parallel Inference:**
+1. **Raw Video Input:** Ultrasound stream in DICOM, MP4, AVI, MOV, MKV, or WebM format (or still images for previewing).
+2. **Upload Staging & Preview:** `POST /api/preview` validates extension, enforces the 50 MB limit, stages into a temporary directory under `backend/uploads/`, and checks whether the clip contains at least 32 source frames.
+3. **Temporal Resampling:** Uniform temporal sampling (`np.linspace`) selects 32 frames across the input clip.
+4. **Spatial Normalization:** Crops sector boundaries, normalizes pixel intensity, and resizes to `(3, 32, 112, 112)`.
+5. **Parallel Inference:**
    - 3D-CNN analyzes multi-frame optical flow and wall thickening rate.
    - nnU-Net isolates the left ventricular blood pool at peak expansion and peak contraction.
-5. **Hemodynamic Telemetry:** Integrates disk diameters along the ventricular long axis to compute physical stroke volume.
-
-<!-- Architecture documentation verified for PACS clinical release -->
-
-<!-- Spatiotemporal tensor pipeline release note verified -->
-
-<!-- Dual-engine inference data flow verified -->
-
-<!-- Neuro-symbolic ensemble telemetry verified -->
-
-<!-- Workstation inference bridge verified -->
-
-<!-- Canvas compositor and live CUDA telemetry verified -->
-
-<!-- Live WebSocket/REST PACS status indicator documented -->
+6. **Hemodynamic Telemetry:** Integrates disk diameters along the ventricular long axis to compute physical stroke volume and LVEF.
