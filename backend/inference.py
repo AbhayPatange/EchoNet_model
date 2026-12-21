@@ -161,7 +161,7 @@ def draw_lv_endocardial_contour(frame_bgr, phase="ED"):
 # ============================================================
 # UNIVERSAL INGESTION
 # ============================================================
-def load_media_frames(media_path: str):
+def load_media_frames(media_path: str, metadata=None):
     path_obj = Path(media_path)
     ext = path_obj.suffix.lower()
 
@@ -169,6 +169,8 @@ def load_media_frames(media_path: str):
         img = cv2.imread(media_path)
         if img is None:
             raise RuntimeError(f"Could not decode image at {media_path}")
+        if metadata is not None:
+            metadata.update(width=img.shape[1], height=img.shape[0], fps=None)
         img_resized = cv2.resize(img, (IMG_SIZE, IMG_SIZE))
         frames_bgr = []
         for i in range(NUM_FRAMES):
@@ -183,19 +185,44 @@ def load_media_frames(media_path: str):
         raise RuntimeError(f"Could not open media file: {media_path}")
 
     all_frames = []
-    while True:
-        ret, frame = cap.read()
-        if not ret:
-            break
-        all_frames.append(frame)
-    cap.release()
+    try:
+        while True:
+            ret, frame = cap.read()
+            if not ret:
+                break
+            if not all_frames and metadata is not None:
+                fps = cap.get(cv2.CAP_PROP_FPS)
+                metadata.update(width=frame.shape[1], height=frame.shape[0],
+                                fps=fps if np.isfinite(fps) and fps > 0 else None)
+            # Resize before buffering to avoid retaining full-resolution video.
+            all_frames.append(cv2.resize(frame, (IMG_SIZE, IMG_SIZE)))
+    finally:
+        cap.release()
 
     total_frames = len(all_frames)
     if total_frames == 0:
         raise RuntimeError("Media contains zero readable video frames.")
 
+    if metadata is not None and metadata["fps"] and total_frames <= 900:
+        # Preview only. Preserve the full cadence even for AVI codecs that
+        # browsers cannot decode. Longer clips retain the sampled frame player.
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            movie = Path(folder) / "preview.webm"
+            writer = cv2.VideoWriter(str(movie), cv2.VideoWriter_fourcc(*"VP80"),
+                                     metadata["fps"], (IMG_SIZE, IMG_SIZE))
+            try:
+                if writer.isOpened():
+                    for frame in all_frames:
+                        writer.write(frame)
+            finally:
+                writer.release()
+            if movie.is_file() and movie.stat().st_size:
+                encoded = base64.b64encode(movie.read_bytes()).decode("ascii")
+                metadata["video"] = "data:video/webm;base64," + encoded
+
     indices = np.linspace(0, total_frames - 1, NUM_FRAMES, dtype=int)
-    sampled_bgr = [cv2.resize(all_frames[i], (IMG_SIZE, IMG_SIZE)) for i in indices]
+    sampled_bgr = [all_frames[i] for i in indices]
     return sampled_bgr, total_frames, "Apical 4-Chamber (A4C) Cineloop"
 
 # ============================================================

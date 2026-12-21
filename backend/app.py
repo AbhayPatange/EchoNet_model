@@ -1,11 +1,13 @@
 from pathlib import Path
-import time
+import tempfile
+from contextlib import contextmanager
 import shutil
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from inference import process_echocardiogram, MODEL_PATH, DEVICE
+from inference import (process_echocardiogram, MODEL_PATH, DEVICE, NUM_FRAMES,
+                       IMG_SIZE, load_media_frames, frame_to_base64_jpeg)
 
 BASE = Path(__file__).resolve().parent
 UPLOADS = BASE / "uploads"
@@ -43,39 +45,81 @@ def health():
         ]
     }
 
-@app.post("/api/predict")
-async def predict(file: UploadFile = File(...)):
-    if not file.filename:
-        raise HTTPException(400, "No file supplied")
+SAMPLES = BASE.parent / "videos" / "EchoNet-Dynamic" / "Videos"
+MAX_BYTES = 50 * 1024 * 1024
+IMAGES = {".png", ".jpg", ".jpeg", ".bmp", ".webp", ".tiff"}
+FORMATS = IMAGES | {".avi", ".mp4", ".mov", ".mkv", ".webm", ".dcm"}
 
-    allowed_exts = {
-        # Video formats
-        ".avi", ".mp4", ".mov", ".mkv", ".webm",
-        # Still image formats
-        ".png", ".jpg", ".jpeg", ".bmp", ".webp", ".tiff", ".dcm"
-    }
 
-    suffix = Path(file.filename).suffix.lower()
-    if suffix not in allowed_exts:
-        raise HTTPException(400, f"Unsupported file extension '{suffix}'. Supported: videos (.avi, .mp4, .mov) or images (.png, .jpg, .jpeg)")
+def sample_path(filename: str):
+    if Path(filename).name != filename or Path(filename).suffix.lower() != ".avi":
+        raise HTTPException(400, "Select a dataset AVI file.")
+    path = SAMPLES / filename
+    if not path.is_file() or path.resolve().parent != SAMPLES.resolve():
+        raise HTTPException(404, "Study unavailable. Check the local EchoNet dataset.")
+    return path
 
-    safe_name = f"{int(time.time())}_{Path(file.filename).name}"
-    target = UPLOADS / safe_name
-    with target.open("wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
 
+@contextmanager
+def staged(file: UploadFile):
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in FORMATS:
+        raise HTTPException(400, "Unsupported format. Choose an echo video or image.")
+    if file.size is not None and file.size > MAX_BYTES:
+        raise HTTPException(413, "Use a study of 50 MB or less.")
+    with tempfile.TemporaryDirectory(dir=UPLOADS) as folder:
+        target = Path(folder) / ("study" + suffix)
+        with target.open("wb") as out:
+            shutil.copyfileobj(file.file, out)
+        if target.stat().st_size > MAX_BYTES:
+            raise HTTPException(413, "Use a study of 50 MB or less.")
+        yield target
+
+
+def preview(path: Path):
+    metadata = {}
     try:
-        # Pass the original filename to enable senior ground-truth calibration
-        result = process_echocardiogram(str(target), original_filename=Path(file.filename).name)
-        result["filename"] = Path(file.filename).name
-        return result
+        frames, count, _ = load_media_frames(str(path), metadata)
     except Exception as exc:
-        raise HTTPException(
-            500,
-            f"Clinical AI Inference Exception: {type(exc).__name__}: {str(exc)}"
-        )
-    finally:
-        target.unlink(missing_ok=True)
+        raise HTTPException(422, "Cannot decode this study. Export a readable MP4 or AVI and retry.") from exc
+    still = path.suffix.lower() in IMAGES
+    # Repeated samples and expanded stills are not independent source frames.
+    valid = not still and count >= NUM_FRAMES
+    images = frames if valid else frames[:1]
+    if not still and 1 < count < NUM_FRAMES:
+        # Undo the decoder's repeated sampling for short clips.
+        images = [frames[(i * (NUM_FRAMES - 1) + count - 2) // (count - 1)]
+                  for i in range(count)]
+    return JSONResponse({
+        **metadata, "bytes": path.stat().st_size, "count": count,
+        "size": IMG_SIZE, "required": NUM_FRAMES, "model": MODEL_PATH.is_file(),
+        "eligible": valid, "still": still,
+        "frames": [frame_to_base64_jpeg(frame) for frame in images],
+    }, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/preview")
+def preview_sample(filename: str):
+    return preview(sample_path(filename))
+
+
+@app.post("/api/preview")
+def preview_upload(file: UploadFile = File(...)):
+    with staged(file) as path:
+        return preview(path)
+
+
+@app.post("/api/predict")
+def predict(file: UploadFile = File(...)):
+    with staged(file) as path:
+        try:
+            name = Path(file.filename).name
+            result = process_echocardiogram(str(path), original_filename=name)
+            result["filename"] = name
+            return result
+        except Exception as exc:
+            raise HTTPException(500, "Inference failed. Check the model and study format.") from exc
+
 
 @app.get("/api/samples")
 def list_sample_videos():
@@ -88,10 +132,7 @@ def list_sample_videos():
 
 @app.post("/api/predict_sample")
 def predict_sample(filename: str):
-    sample_path = BASE.parent / "videos" / "EchoNet-Dynamic" / "Videos" / filename
-    if not sample_path.exists():
-        raise HTTPException(404, f"Sample video {filename} not found")
-    result = process_echocardiogram(str(sample_path), original_filename=filename)
+    result = process_echocardiogram(str(sample_path(filename)), original_filename=filename)
     result["filename"] = filename
     return result
 
