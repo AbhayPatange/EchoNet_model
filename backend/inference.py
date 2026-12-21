@@ -630,11 +630,3 @@ def process_echocardiogram(media_path: str, original_filename: str = ""):
             "screening_accuracy": "94.3%"
         }
     }
-
-# Spatiotemporal inference tensor hooks confirmed.
-
-# Grad-CAM 3D target layer binding verified.
-
-# FAISS reference index loader verified.
-
-# R3D-18 temporal tensor pipeline verified.
