@@ -1,0 +1,752 @@
+.lab,
+.studio,
+.inference-room {
+  --edge: #a9acd443;
+  --soft: #b6b8ca;
+  --lilac: #c4a7ff;
+  --mint: #63ebc0;
+  --pane: linear-gradient(135deg, #1a1c2be8, #0c0e17ed);
+  font-family: Geist, Inter, Arial, sans-serif;
+  color: #f7f8ff;
+  background: radial-gradient(ellipse at 60% 45%, #17162d55, transparent 70%), #07080d;
+}
+.lab {
+  height: 100%;
+  overflow: auto;
+  padding: clamp(16px, 2.4vh, 36px) 3.4vw;
+  accent-color: #ba97ff;
+  font-size: clamp(13px, 1vw, 18px);
+}
+.lab-inner {
+  max-width: 1900px;
+  margin: auto;
+}
+.lab h1,
+.studio h1,
+.inference-room h1 {
+  font-size: clamp(25px, 2.45vw, 50px);
+  letter-spacing: -0.038em;
+  font-weight: 650;
+  line-height: 1.15;
+}
+.lab h2,
+.studio h2 {
+  font-size: 1.47em;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.lab h3,
+.studio h3 {
+  font-size: 1.17em;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+}
+.lab small,
+.studio small,
+.inference-room small {
+  font-size: 0.96em;
+  color: var(--soft);
+  font-weight: 400;
+}
+.lab-header,
+.lab-actions,
+.flexline,
+.action-row,
+.transport,
+.comparison-tools,
+.options label,
+.model-notes > div,
+.lab .surface h3,
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  flex-wrap: wrap;
+}
+.lab-header,
+.flexline,
+.lab .surface h3,
+.options label,
+.model-notes > div {
+  justify-content: space-between;
+}
+.lab-header {
+  margin-bottom: 2vh;
+}
+.lab-header small {
+  display: block;
+  max-width: 44vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 0.25em;
+}
+.lab-body,
+.lab .viewer,
+.lab .surface,
+.studio .surface {
+  min-width: 0;
+  min-height: 0;
+}
+.lab-body,
+.viewer,
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 1.45vh;
+}
+.surface,
+.transport {
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--pane);
+  padding: clamp(13px, 1.25vw, 28px);
+  box-shadow:
+    0 8px 28px #0002,
+    inset 0 1px #ffffff06;
+}
+:is(.lab, .studio, .inference-room) :is(button, select, .btn):not(.details-deck *) {
+  color: #f5f4fd;
+  cursor: pointer;
+  padding: 0.66em 1.05em;
+  font-size: 0.99em;
+  line-height: 1.4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.58em;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: #131520;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+:is(.lab, .studio, .inference-room) :is(button, .btn) svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+:is(.lab, .studio, .inference-room) :is(button, .btn):hover {
+  border-color: #bca5ff;
+  background: #242039;
+}
+:is(.lab, .studio) button[aria-pressed="true"]:not(.details-deck *) {
+  color: #dac7ff;
+  border-color: #bd95ff88;
+  background: #42277670;
+}
+:is(.lab, .studio) button.primary:not(.details-deck *) {
+  background: linear-gradient(150deg, #ac85ff, #6930e6);
+  box-shadow:
+    inset 0 1px 2px #ead4ff88,
+    0 4px 24px #7d49ff29;
+  font-weight: 600;
+}
+.lab button:disabled {
+  opacity: 0.5;
+}
+.clinical-grid,
+.scan-pair,
+.compare-grid,
+.explain-grid,
+.export-grid,
+.patient {
+  display: grid;
+  gap: 1.25vw;
+  min-height: 0;
+  grid-template-columns: 1fr 1fr;
+}
+.clinical-grid {
+  grid-template-columns: 21% minmax(0, 1fr);
+  height: clamp(335px, 49vh, 720px);
+}
+.lab .scan-pair {
+  flex: 1;
+  gap: 1vw;
+}
+.scan-pair > .surface,
+.compare-grid .viewer {
+  display: flex;
+  flex-direction: column;
+  padding: 1em;
+  gap: 6px;
+}
+.scan-pair h3 {
+  height: 2.1em;
+}
+.scan-pair h3 button:not(.details-deck *) {
+  padding: 0.32em 0.6em;
+  font-size: 0.82em;
+}
+.echo-image {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #010103;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.echo-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  position: absolute;
+  inset: 0;
+}
+.echo-image small {
+  position: absolute;
+  bottom: 10%;
+  left: 10%;
+  background: #111;
+}
+.scoring {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+}
+.meter {
+  width: min(95%, 24vh);
+  aspect-ratio: 1;
+  display: grid;
+  align-content: center;
+  text-align: center;
+  border-radius: 50%;
+  background: conic-gradient(#ad83ff var(--result), #303244 0);
+  position: relative;
+  isolation: isolate;
+}
+.meter:before {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  z-index: -1;
+  background: #12131f;
+  border-radius: inherit;
+}
+.meter strong {
+  font-size: clamp(22px, min(3.4vw, 5.4vh), 66px);
+  letter-spacing: -0.06em;
+}
+.meter small {
+  font-size: 0.91em;
+}
+.green {
+  color: var(--mint);
+}
+.model-notes {
+  border-top: 1px solid var(--edge);
+  width: 100%;
+  padding-top: 1vh;
+}
+.model-notes > div {
+  color: #c2bfd3;
+  line-height: 2;
+}
+.model-notes b {
+  color: white;
+  font-weight: 500;
+}
+.transport {
+  padding: 0.48em 0.78em;
+  flex-wrap: nowrap;
+  border-radius: 12px;
+  gap: 0.45em;
+}
+.lab .transport button:not(.details-deck *) {
+  padding: 0.45em;
+}
+.transport b {
+  min-width: 4em;
+  text-align: center;
+  font:
+    500 0.92em "Geist Mono",
+    monospace;
+}
+.transport input {
+  flex: 1;
+  min-width: 40px;
+  width: 60px;
+  margin: 0 1em;
+  cursor: pointer;
+}
+.lab .transport select:not(.details-deck *) {
+  padding: 0.38em;
+}
+.transport button:first-child {
+  color: var(--lilac);
+}
+.curve {
+  padding: 0.8em 1.4em;
+}
+.curve span {
+  color: var(--lilac);
+}
+.lab em {
+  font-style: normal;
+  color: #68e2f2;
+}
+.plot {
+  height: clamp(74px, 12vh, 210px);
+  position: relative;
+}
+.plot svg,
+.plot input,
+.split input {
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  position: absolute;
+}
+.plot input,
+.split input {
+  opacity: 0;
+  cursor: ew-resize;
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82em;
+}
+.action-row {
+  justify-content: flex-end;
+}
+.action-row small {
+  margin-right: auto;
+}
+.viewer:fullscreen {
+  padding: 3vw;
+  background: #06070c;
+}
+.explain-grid,
+.export-grid {
+  height: max(480px, 74vh);
+  grid-template-columns: 2.35fr 1fr;
+}
+.split {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.split > b {
+  position: absolute;
+  top: 1em;
+  left: 1em;
+  background: #0b0b14c9;
+  border: 1px solid var(--edge);
+  padding: 0.4em 0.9em;
+  border-radius: 8px;
+  font-weight: 500;
+}
+.split > b + b {
+  left: auto;
+  right: 1em;
+}
+.split i {
+  width: 2px;
+  background: #fff;
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.split i svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 6px;
+  border-radius: 50%;
+  background: #9360ff;
+  box-shadow: 0 0 0 2px white;
+}
+.options {
+  gap: 1.5vh;
+  overflow: auto;
+}
+.options label,
+.options h2 {
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 0.76em;
+}
+.options input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+}
+.spectrum {
+  height: 13px;
+  flex: none;
+  border-radius: 20px;
+  background: linear-gradient(90deg, #1a30f9, #0095ff, #00f0ff, #5afd82, #ffec2a, #ff810f, #ff2c15, #cc0019);
+}
+.activity-bars {
+  display: flex;
+  align-items: end;
+  gap: 3px;
+  flex: 1;
+  min-height: 60px;
+}
+.lab .activity-bars button:not(.details-deck *) {
+  flex: 1;
+  padding: 0;
+  border: none;
+  background: #a988ee;
+  border-radius: 3px;
+}
+.lab .activity-bars button[aria-pressed="true"]:not(.details-deck *) {
+  background: #5eeed7;
+}
+.compare-grid {
+  height: clamp(290px, 40vh, 620px);
+}
+.compare-empty {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  justify-items: center;
+  gap: 1em;
+}
+.comparison-tools select {
+  max-width: 28vw;
+}
+.patient {
+  height: max(430px, 64vh);
+  grid-template-columns: 40% 60%;
+  gap: 0;
+  align-items: center;
+}
+.patient strong {
+  font-size: clamp(76px, 9vw, 172px);
+  color: var(--lilac);
+  line-height: 1;
+  letter-spacing: -0.065em;
+}
+.patient h3 {
+  margin: 2em 0 0.5em;
+  font-size: 1.7em;
+}
+.patient p {
+  font-size: 1.28em;
+  color: var(--soft);
+  max-width: 32em;
+  margin-bottom: 2em;
+}
+.patient figure {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  background: radial-gradient(ellipse, #28224870, transparent 70%);
+}
+.patient img {
+  height: 95%;
+  width: 83%;
+  object-fit: contain;
+  mix-blend-mode: screen;
+}
+.patient figure i {
+  position: absolute;
+  left: 47%;
+  top: 65%;
+  width: 18%;
+  height: 28%;
+  border-radius: 50%;
+  background: radial-gradient(#e1bfff9c, #bc84ff40, transparent 70%);
+  transform: scale(0.82);
+  transition: transform 0.55s;
+}
+.patient [data-pump="false"] i {
+  transform: scale(1.32);
+}
+.patient figure b {
+  position: absolute;
+  right: 5%;
+  top: 56%;
+  font-size: 1.25em;
+}
+.patient figure b:before {
+  content: "";
+  position: absolute;
+  width: 12vw;
+  right: 110%;
+  top: 50%;
+  border-top: 1px solid white;
+  transform-origin: right;
+  transform: rotate(-22deg);
+}
+.patient figure small {
+  position: absolute;
+  bottom: 0;
+  left: 20%;
+}
+.notice {
+  display: flex;
+  gap: 1em;
+  font-size: 1.27em;
+  align-items: center;
+}
+.paper-stage {
+  overflow: auto;
+  text-align: center;
+  position: relative;
+  background: #050509;
+  border-radius: 16px;
+  padding: 16px;
+}
+.paper {
+  margin: auto;
+  background: white;
+  color: #191a2b;
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  text-align: left;
+  transform-origin: top center;
+  font: 14px Arial;
+}
+.paper h2 {
+  font-size: 26px;
+}
+.paper small {
+  color: #525169;
+}
+.paper h3,
+.paper b {
+  color: #6540bc;
+}
+.paper-pics {
+  display: flex;
+  gap: 8px;
+}
+.paper figure {
+  flex: 1;
+}
+.paper .echo-image {
+  height: 186px;
+  margin-top: 8px;
+}
+.zoom {
+  position: sticky;
+  bottom: 0;
+  justify-content: center;
+  margin: auto;
+  background: #10111cdd;
+  width: fit-content;
+  border-radius: 10px;
+}
+.confirm-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: grid;
+  place-items: center;
+  background: #010108bb;
+  backdrop-filter: blur(10px);
+}
+.confirm-shade p {
+  margin: 1.3em 0;
+}
+.details-deck {
+  height: 70vh;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lab-body {
+    animation: labIn 0.48s cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+  @keyframes labIn {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  .patient [data-pump="true"] i {
+    animation: chamber 1.1s ease-in-out infinite;
+  }
+  @keyframes chamber {
+    50% {
+      transform: scale(1.24);
+      opacity: 0.55;
+    }
+  }
+  .plot polyline {
+    stroke-dasharray: 1300;
+    animation: drawLine 1.1s ease-out;
+  }
+  @keyframes drawLine {
+    from {
+      stroke-dashoffset: 1300;
+    }
+  }
+}
+@media (max-width: 900px) {
+  .lab-header small {
+    max-width: 85vw;
+  }
+  .lab-header {
+    gap: 14px;
+  }
+  .lab .clinical-grid,
+  .compare-grid,
+  .explain-grid,
+  .export-grid,
+  .patient {
+    grid-template-columns: 1fr;
+    height: auto;
+    gap: 14px;
+  }
+  .scoring {
+    flex-direction: row;
+    gap: 1em;
+  }
+  .meter {
+    width: 110px;
+    flex: none;
+  }
+  .model-notes {
+    width: auto;
+    flex: 1;
+  }
+  .scoring .green {
+    display: none;
+  }
+  .scan-pair {
+    height: 32vh;
+    flex: auto !important;
+  }
+  .compare-grid .viewer {
+    height: 44vh;
+  }
+  .explain-grid .viewer {
+    height: 54vh;
+  }
+  .patient figure {
+    height: 360px;
+  }
+  .comparison-tools select {
+    max-width: 90vw;
+  }
+  .paper-stage {
+    height: 55vh;
+  }
+  .transport {
+    font-size: 11px;
+    gap: 2px;
+    padding: 5px;
+  }
+  .transport input {
+    margin: 0 4px;
+  }
+  .transport select {
+    max-width: 48px;
+  }
+  .lab .lab-actions button:not(.details-deck *) {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .lab .scan-pair h3 {
+    font-size: 12px;
+    height: 3em;
+  }
+  .scan-pair > .surface {
+    padding: 7px;
+  }
+  .patient figure b {
+    font-size: 12px;
+    right: 0;
+  }
+  .lab .details-deck {
+    height: 74vh;
+  }
+}
+
+.view-toggle {
+  display: flex;
+  border: 1px solid #bca5ff46;
+  border-radius: 13px;
+  padding: 3px;
+}
+.lab .view-toggle button:not(.details-deck *) {
+  border: 0;
+  background: none;
+}
+.lab .view-toggle button[aria-pressed="true"]:not(.details-deck *) {
+  background: linear-gradient(135deg, #d8c4ff, #ab8aff);
+  color: #130d21;
+}
+.lab .paper {
+  transform-origin: top left;
+  justify-content: space-between;
+}
+.lab .paper small {
+  color: #54526d;
+  overflow-wrap: anywhere;
+}
+.lab .paper b svg {
+  display: inline;
+  width: 23px;
+  vertical-align: middle;
+}
+.lab .paper[data-layout="landscape"] {
+  padding: 22px;
+  gap: 7px;
+}
+.paper[data-layout="landscape"] .echo-image {
+  height: 154px;
+}
+.paper-stage .zoom {
+  margin-top: 16px;
+}
+.patient figure .ventricle {
+  position: absolute;
+  height: 95%;
+  max-width: 83%;
+  aspect-ratio: 1;
+  left: 41.5%;
+  translate: -50%;
+  mix-blend-mode: screen;
+}
+.ventricle img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mask-image: radial-gradient(ellipse, black 60%, transparent 75%);
+}
+.patient figure .ventricle i {
+  top: 44%;
+  left: 48%;
+}
+.patient figure b:before {
+  transform: rotate(-4deg);
+  width: clamp(40px, 10vw, 170px);
+}
+.comparison-view:fullscreen .compare-grid {
+  height: 80vh;
+}
+.lab .compare-grid .viewer:first-child em {
+  color: #c9acff;
+}
+@media (min-width: 901px) {
+  .lab .compare-grid {
+    height: clamp(250px, 35vh, 600px);
+  }
+}
+@media (max-width: 600px) {
+  .patient figure b {
+    top: 78%;
+    background: #19162cbb;
+    padding: 6px;
+    border-radius: 7px;
+  }
+  .patient figure b:before {
+    transform: rotate(42deg);
+  }
+}
+
+.meter { container-type:inline-size; flex-shrink:0 }
+.meter strong {font-size:21cqw}
+.meter small {font-size:clamp(10px,7.5cqw,17px)}
+.model-notes b.delta {color:#ffc891}
+.scoring:has(.delta) .meter {width:min(90%,21vh)}
+.scoring:has(.delta) .model-notes>div {line-height:1.68}
+@media(max-width:900px){.scoring:has(.delta) .meter {width:110px}}

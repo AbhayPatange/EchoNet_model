@@ -51,6 +51,14 @@ export interface StudyResult {
   esFrameSvg: string;
   maskCoordinates: Array<{ x: number; y: number }>;
   cineloopFrames?: string[];
+  filename?: string;
+  attentionFrames?: string[];
+  lvContours?: ([number, number][] | null)[];
+  attentionGrid?: number[];
+  activity?: number[];
+  volumeSource?: string;
+  sourceFrames?: number;
+  sourceFps?: number;
   gradcamHeatmapImg?: string;
   gradcamOverlayImg?: string;
   contourEdImg?: string;
@@ -325,7 +333,8 @@ export async function fetchBackendSamples(): Promise<string[]> {
 }
 
 function mapBackendResponseToStudyResult(raw: any): StudyResult {
-  const ef = Number(raw.predicted_ef ?? 54.2);
+  const ef = Number(raw.predicted_ef);
+  if (!Number.isFinite(ef) || ef < 0 || ef > 100) throw new Error("Invalid model output.");
   const uncertainty = Number(raw.uncertainty ?? 1.8);
   const category: StudyResult["category"] =
     ef >= 50 ? "preserved" : ef >= 41 ? "mildly_reduced" : "reduced";
@@ -371,7 +380,7 @@ function mapBackendResponseToStudyResult(raw: any): StudyResult {
     iqiScore: Number(raw.image_quality?.iqi_score ?? 97.0),
     snrDb: Number(raw.image_quality?.snr_db ?? 30.4),
     heartRate: hr,
-    lvef: Number(ef.toFixed(1)),
+    lvef: ef,
     actualEf: raw.actual_ef != null ? Number(raw.actual_ef) : null,
     confidenceInterval: [
       Number(Math.max(10, ef - uncertainty).toFixed(1)),
@@ -408,6 +417,13 @@ function mapBackendResponseToStudyResult(raw: any): StudyResult {
     esFrameSvg: "es-live",
     maskCoordinates: [],
     cineloopFrames: Array.isArray(raw.all_frames_cineloop) ? raw.all_frames_cineloop : undefined,
+    filename: raw.filename,
+    attentionFrames: raw.attention_frames,
+    lvContours: Array.isArray(raw.lv_contours) ? raw.lv_contours : undefined,
+    attentionGrid: raw.attention_grid,
+    activity: raw.frame_importance?.map((item: {weight:number})=>item.weight),
+    volumeSource: raw.volume_source,
+    sourceFrames: raw.total_frames_analyzed,
     gradcamHeatmapImg: raw.visualizations?.heatmap,
     gradcamOverlayImg: raw.visualizations?.overlay,
     contourEdImg: raw.visualizations?.contour_ed,
