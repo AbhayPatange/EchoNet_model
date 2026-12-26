@@ -8,7 +8,8 @@ COPY model/final_ef_model.pt model/nnunet_checkpoint_best.pth model/faiss_refere
 COPY prepare_assets.py .
 RUN python prepare_assets.py
 COPY app.py hosted.py inference.py lv_mask.py ./
-RUN mkdir uploads && chown 10001:10001 uploads
-USER 10001
+RUN useradd --create-home --uid 10001 --user-group echonet && mkdir uploads && chown echonet:echonet uploads
+ENV HOME=/home/echonet USER=echonet
+USER echonet
 EXPOSE 10000
 CMD ["sh","-c","exec python -m uvicorn hosted:app --host 0.0.0.0 --port ${PORT:-10000} --no-access-log"]
