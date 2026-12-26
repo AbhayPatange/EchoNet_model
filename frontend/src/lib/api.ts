@@ -1,3 +1,5 @@
+export const apiOrigin = (import.meta.env.VITE_API_ORIGIN || "").replace(/\/$/, "");
+export const publicDemo = import.meta.env.VITE_PUBLIC_DEMO === "1" || !!apiOrigin;
 import { efBand } from "./lvef";
 export type ClinicalPresetId = "normal" | "borderline" | "reduced";
 
@@ -302,7 +304,7 @@ export async function checkBackendHealth(): Promise<BackendHealthStatus> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 1800);
   try {
-    const res = await fetch("/api/health", { signal: controller.signal });
+    const res = await fetch(apiOrigin + "/api/health", { signal: controller.signal });
     clearTimeout(timeoutId);
     if (!res.ok) return { checking: false, online: false };
     const data = await res.json();
@@ -322,7 +324,7 @@ export async function fetchBackendSamples(): Promise<string[]> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 12000);
   try {
-    const res = await fetch("/api/samples", { signal: controller.signal });
+    const res = await fetch(apiOrigin + "/api/samples", { signal: controller.signal });
     clearTimeout(timeoutId);
     if (!res.ok) return [];
     const data = await res.json();
@@ -442,7 +444,7 @@ export async function runClinicalInference(
     const form = new FormData();
     if (file) form.append("file", file);
     const url = file ? "/api/predict" : "/api/predict_sample?filename=" + encodeURIComponent(backendSampleName!);
-    const response = await fetch(url, {
+    const response = await fetch(apiOrigin + url, {
       method: "POST", body: file ? form : undefined, signal: options.signal,
     });
     const raw = await response.json().catch(() => null);

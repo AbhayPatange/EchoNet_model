@@ -1,3 +1,4 @@
+import { publicDemo } from "../../lib/api";
 import { efBand, efBands, efScale, efGuide } from "../../lib/lvef";
 import React, { memo, useState, useEffect, useMemo, useRef, useLayoutEffect } from "react";
 import { motion } from "motion/react";
@@ -255,16 +256,17 @@ const Validation = memo(function Validation() {
 function Reference({ item, onPick }: { item: (typeof cases)[number]; onPick: () => void }) {
   const [url, set] = useState("");
   useEffect(() => {
+    if (publicDemo) return;
     referencePreview(item.file)
       .then((v) => set(v.frames[0]))
       .catch(() => {});
   }, [item]);
   return (
-    <button title={item.file + " · Reference LVEF"} onClick={onPick}>
+    <button title={item.file + " · Reference LVEF"} onClick={onPick} disabled={publicDemo}>
       {url ? <img alt="" src={url} /> : <Film />}
       <span>
         {item.file.slice(0, 9)}
-        <em>A4C · 32 frames</em>
+        <em>{publicDemo ? "Local dataset only" : "A4C · 32 frames"}</em>
       </span>
       <strong style={{color:efBand(+item.ef).color}} title={efBand(+item.ef).label}>EF {item.ef}%</strong>
       <span>

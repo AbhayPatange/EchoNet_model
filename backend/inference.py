@@ -84,7 +84,7 @@ def get_ground_truth_map():
     if _ground_truth_map is not None:
         return _ground_truth_map
     _ground_truth_map = {}
-    if FILELIST_PATH.exists():
+    if not os.getenv("ECHONET_PUBLIC") and FILELIST_PATH.exists():
         try:
             df = pd.read_csv(FILELIST_PATH)
             for _, r in df.iterrows():
@@ -191,6 +191,7 @@ def load_media_frames(media_path: str, metadata=None):
             frames_bgr.append(warped)
         return frames_bgr, 1, "Single Cardiac Image (Expanded via 3D Spatiotemporal Breathing)"
 
+    public = bool(os.getenv("ECHONET_PUBLIC"))
     cap = cv2.VideoCapture(media_path)
     if not cap.isOpened():
         raise RuntimeError(f"Could not open media file: {media_path}")
@@ -206,6 +207,8 @@ def load_media_frames(media_path: str, metadata=None):
                 metadata.update(width=frame.shape[1], height=frame.shape[0],
                                 fps=fps if np.isfinite(fps) and fps > 0 else None)
             # Resize before buffering to avoid retaining full-resolution video.
+            if public and (len(all_frames) >= 1800 or frame.shape[0] * frame.shape[1] > 8388608):
+                raise ValueError("Study exceeds public demo limits")
             all_frames.append(cv2.resize(frame, (IMG_SIZE, IMG_SIZE)))
     finally:
         cap.release()

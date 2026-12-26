@@ -1,3 +1,4 @@
+import { apiOrigin, publicDemo } from "../../lib/api";
 import { efBand } from "../../lib/lvef";
 import React, { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -26,7 +27,7 @@ const bytes = (n:number) => n >= 1048576 ? (n/1048576).toFixed(2)+" MB" : (n/102
 const unavailable = "Preview unavailable. Check the local server and dataset, then retry.";
 
 async function samplePreview(name:string, signal:AbortSignal):Promise<Preview> {
-  const res = await fetch("/api/preview?filename="+encodeURIComponent(name), {signal});
+  const res = await fetch(apiOrigin + "/api/preview?filename="+encodeURIComponent(name), {signal});
   if (!res.ok) throw new Error(unavailable);
   return res.json();
 }
@@ -46,6 +47,7 @@ export function referencePreview(name: string) {
 }
 
 export function warmReferenceStudies() {
+  if (publicDemo) return;
   for (const item of cases) void referencePreview(item.file).catch(() => {});
 }
 
@@ -145,6 +147,7 @@ export function UploadScreen({onProceedToProcessing,leaving}:UploadScreenProps) 
 
   useEffect(() => {
     const controller = new AbortController();
+    if (publicDemo) return;
     fetchBackendSamples().then(items => {if (!controller.signal.aborted) setSamples(items);});
     cases.forEach(({file}) => {
       referencePreview(file).then(result => {
@@ -202,7 +205,7 @@ export function UploadScreen({onProceedToProcessing,leaving}:UploadScreenProps) 
     }
     const request = new XMLHttpRequest();
     pending.current = request;
-    request.open("POST","/api/preview");
+    request.open("POST",apiOrigin + "/api/preview");
     request.responseType="json";
     request.upload.onprogress = e => {if (e.lengthComputable) setProgress(Math.round(e.loaded/e.total*100));};
     request.onerror = () => setError("Server unreachable. Check the connection and retry.");
@@ -361,7 +364,7 @@ export function UploadScreen({onProceedToProcessing,leaving}:UploadScreenProps) 
                   transition={{ duration: reduced ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
                   style={{ transformOrigin: "top center" }}
                 >
-                  {[...new Set([...cases.map(c=>c.file),...samples])].map(sample=>{
+                  {[...new Set([...(publicDemo ? [] : cases.map(c=>c.file)),...samples])].map(sample=>{
                     const ref=cases.find(c=>c.file===sample);
                     return <button key={sample} aria-pressed={sample===source} onClick={()=>{select(sample);setBrowse(false)}}>
                       {sample} {ref&&<b style={{color:efBand(+ref.ef).color}}>{ref.ef}%</b>}
@@ -376,7 +379,7 @@ export function UploadScreen({onProceedToProcessing,leaving}:UploadScreenProps) 
             onDragLeave={()=>setDragging(false)}
             onDrop={e=>{e.preventDefault();setDragging(false);const f=e.dataTransfer.files[0];if(f)select(f);}}>
               <span className="drop-symbol">{busy?<LoaderCircle className="motion-safe:animate-spin"/>:<GlassFile/>}</span>
-                <span className="drop-headline">{dragging?"Release to upload":busy?status:"Drop your echocardiogram here"}</span>
+                <span className="drop-headline">{dragging?"Release to upload":busy?status:publicDemo?"Drop a de-identified echocardiogram here":"Drop your echocardiogram here"}</span>
                 {busy&&<span className="drop-hint">{name}</span>}
             <i className="reticles" aria-hidden/>
             <b><FolderOpen/>{busy?"Choose another file":"Browse files"}</b>
@@ -399,7 +402,7 @@ export function UploadScreen({onProceedToProcessing,leaving}:UploadScreenProps) 
       </div>
       <div className="study-cases" data-no-swipe="true" role="group" aria-label="Reference cases">
         <h2>Reference cases</h2>
-        {cases.map(item => <motion.button type="button" key={item.id}
+        {cases.map(item => <motion.button type="button" key={item.id} disabled={publicDemo}
           title={item.name+" · Reference LVEF "+item.ef+"%"} aria-pressed={source===item.file} onClick={() => select(item.file)}
           whileTap={reduced ? undefined : {scale:0.975}} transition={{type:"spring",stiffness:320,damping:24}}
           >
@@ -463,7 +466,7 @@ export function UploadScreen({onProceedToProcessing,leaving}:UploadScreenProps) 
       </div>
       <footer>
         <small>Research use only.</small>
-        <span><Info/>{!source?"Upload a study or select a reference case.":preset?"Reference LVEF is shown separately from the model estimate.":ready?"Confirm A4C view and depth before inference.":"Review the input checks."}</span>
+        <span><Info/>{!source?(publicDemo?"Public demo. Upload only de-identified studies. Reference videos are local only.":"Upload a study or select a reference case."):preset?"Reference LVEF is shown separately from the model estimate.":ready?"Confirm A4C view and depth before inference.":"Review the input checks."}</span>
         <Action kind="study-run" disabled={!ready || leaving || !canRun} run={runInference}>
           {leaving?"Starting inference":"Run AI inference"} <kbd>Enter</kbd> <ArrowRight/>
         </Action>

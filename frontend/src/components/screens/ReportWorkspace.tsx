@@ -1,3 +1,4 @@
+import { apiOrigin, publicDemo } from "../../lib/api";
 import { efBand } from "../../lib/lvef";
 import React, { useState, useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -359,7 +360,7 @@ export function DashboardScreen({
       if (file.size > 52428800) throw Error("Select a video of 50 MB or less.");
       const meta = new FormData();
       meta.append("file", file);
-      const res = await fetch("/api/preview", { method: "POST", body: meta, signal: controller.signal });
+      const res = await fetch(apiOrigin + "/api/preview", { method: "POST", body: meta, signal: controller.signal });
       if (!res.ok || !(await res.json()).eligible)
         throw Error("Choose a readable video with at least 32 frames.");
       const b = await runClinicalInference({ file, signal: controller.signal }, () => {});
@@ -690,7 +691,7 @@ export function DashboardScreen({
                 </select>
                 <label className="btn">
                   <Upload />
-                  {pending ? "Analyzing study B…" : "Analyze second video"}
+                  {pending ? "Analyzing study B…" : publicDemo ? "Upload de-identified video" : "Analyze second video"}
                   <input
                     className="study-b-file"
                     aria-label="Analyze second video"

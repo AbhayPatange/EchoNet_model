@@ -1,0 +1,6 @@
+{
+  "framework": "vite",
+  "installCommand": "npm ci",
+  "buildCommand": "node prepare-assets.mjs && npm run build",
+  "outputDirectory": "dist"
+}
