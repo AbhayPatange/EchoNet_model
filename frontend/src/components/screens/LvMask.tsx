@@ -2,74 +2,73 @@ import React, { useId, useLayoutEffect, useRef } from "react";
 import type { StudyResult } from "../../lib/api";
 import { lvFrame, lvPath } from "./lvGeometry";
 
-import { useHeat, heatPainter } from "./heatDisplay";
+import { useHeat, paintHeat } from "./heatDisplay";
+
+// Hold decoded source images for the lifetime of the study. Updating an img
+// src on every tick can leave the previous decoded image on screen for a paint.
+const scans = new WeakMap<string[], Promise<HTMLImageElement[]>>();
+export function prepareScans(frames: string[]) {
+  const cached = scans.get(frames);
+  if (cached) return cached;
+  const job = Promise.all(frames.map(async src => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    return img;
+  }));
+  scans.set(frames, job);
+  job.catch(() => scans.delete(frames));
+  return job;
+}
+
+export function ScanFrame({ frames, frame, alt }: { frames: string[]; frame: number; alt: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [ready, setReady] = React.useState<{key: string[]; images: HTMLImageElement[]}>();
+  useLayoutEffect(() => {
+    let live = true;
+    prepareScans(frames).then(images => {
+      if (live) setReady({key:frames, images});
+    }, () => {});
+    return () => { live = false; };
+  }, [frames]);
+  const image = ready?.key === frames ? ready.images[frame] : undefined;
+  useLayoutEffect(() => {
+    if (image) canvas.current?.getContext("2d")?.drawImage(image, 0, 0);
+  }, [image]);
+  if (!image) return <img alt={alt} src={frames[frame]} decoding="sync" draggable={false} />;
+  return <canvas ref={canvas} width={image.naturalWidth} height={image.naturalHeight}
+    aria-label={alt} style={{position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"contain"}} />;
+}
 
 export type MaskStyle = "Off" | "Outline" | "Filled";
-type Point = [number, number];
 type Props = React.PropsWithChildren<{
   contours: StudyResult["lvContours"];
   frame: number;
   frames?: string[];
   threshold?: number;
   mode?: MaskStyle;
-  period?: number;
   split?: number;
   opacity?: number;
 }>;
 
 // The clip and the visible stroke reference the same animated SVG path.
 // Keeping the clip mounted in Off mode prevents an unmasked flash.
-export function LvMask({ contours, frame, mode = "Off", period = 0, split = 0, opacity = 1, frames, threshold = 0, children }: Props) {
+export function LvMask({ contours, frame, mode = "Off", split = 0, opacity = 1, frames, threshold = 0, children }: Props) {
   const id = "lv" + useId().replace(/:/g, "");
-  const path = useRef<SVGPathElement>(null);
-  const dot = useRef<SVGCircleElement>(null);
-  const current = useRef<Point[] | null>(null);
-  const previous = useRef(frame);
   const canvas = useRef<HTMLCanvasElement>(null);
   const maps = useHeat(frames);
   const target = lvFrame(contours, frame);
+  // Paint all three layers during the same React commit. A separate tween
+  // would leave the prior mask over the new ultrasound, especially at wrap.
+  const heat = maps?.[frame];
   useLayoutEffect(() => {
-    const from = current.current;
-    const adjacent = (previous.current + 1) % (contours?.length || 1) === frame;
-    const prior = maps?.[previous.current];
-    const heat = maps?.[frame];
-    const draw = heat && canvas.current ? heatPainter(canvas.current, heat, threshold) : undefined;
-    previous.current = frame;
-    if (!target) {
-      current.current = null;
-      return;
-    }
-    function paint(points: Point[], progress = 1) {
-      draw?.(prior, progress);
-      current.current = points;
-      path.current?.setAttribute("d", lvPath(points));
-      dot.current?.setAttribute("cx", String(points[0][0]));
-      dot.current?.setAttribute("cy", String(points[0][1]));
-    }
-    if (!period || !adjacent || !from || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      paint(target);
-      return;
-    }
-    const start = performance.now();
-    const duration = Math.min(100, period * .83);
-    let task = 0;
-    function tick(time: number) {
-      const t = Math.max(0, Math.min(1, (time - start) / duration));
-      if (t === 1) return paint(target!);
-      const u = t * t * (3 - 2 * t);
-      paint(target!.map(([x, y], k) => [
-        from![k][0] + (x - from![k][0]) * u, from![k][1] + (y - from![k][1]) * u,
-      ]), u);
-      task = requestAnimationFrame(tick);
-    }
-    task = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(task);
-  }, [target, frame, contours, period, maps, threshold]);
+    if (target && heat && canvas.current) paintHeat(canvas.current, heat, threshold);
+  }, [target, heat, threshold]);
   if (!target) return null;
   return <>
     <span className="lv-window" style={{ opacity, clipPath: "inset(0 0 0 " + split + "%)" }}>
       <span className="lv-crop" style={{ clipPath: "url(#" + id + ")" }}>
-        {maps?.[frame] ? <canvas ref={canvas} width={112} height={112} aria-label="Grad-CAM"
+        {heat ? <canvas ref={canvas} width={112} height={112} aria-label="Grad-CAM"
           style={{width:"100%",height:"100%",display:"block"}} /> : children}
       </span>
     </span>
@@ -79,10 +78,10 @@ export function LvMask({ contours, frame, mode = "Off", period = 0, split = 0, o
           <use href={"#" + id + "curve"} transform={"scale(" + 1/112 + ")"} />
         </clipPath>
       </defs>
-      <path ref={path} id={id + "curve"} stroke={mode === "Off" ? "none" : "#9ee9ff"}
+      <path d={lvPath(target)} id={id + "curve"} stroke={mode === "Off" ? "none" : "#9ee9ff"}
         strokeWidth="1.8" vectorEffect="non-scaling-stroke" strokeLinejoin="round"
         fill={mode === "Filled" ? "#46e3dc" : "none"} fillOpacity=".23" />
-      <circle ref={dot} r="1.28" fill="#36efc7" stroke="#bbfff4" strokeWidth=".22"
+      <circle cx={target[0][0]} cy={target[0][1]} r="1.28" fill="#36efc7" stroke="#bbfff4" strokeWidth=".22"
         visibility={mode === "Off" ? "hidden" : "visible"} />
     </svg>
   </>;

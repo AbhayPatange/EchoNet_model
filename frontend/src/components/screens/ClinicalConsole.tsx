@@ -29,7 +29,7 @@ import { cases, referencePreview } from "./UploadScreen";
 import type { Player } from "./ReportWorkspace";
 import "./clinicalConsole.css";
 import { motionEnergy } from "./motionEnergy";
-import { LvMask, type MaskStyle } from "./LvMask";
+import { LvMask, ScanFrame, prepareScans, type MaskStyle } from "./LvMask";
 
 import { prepareHeat } from "./heatDisplay";
 
@@ -112,7 +112,7 @@ export function pixels(s: Result) {
       }
     };
     const [{motion, energy}] = await Promise.all([
-      compute(), s.attentionFrames && prepareHeat(s.attentionFrames).catch(() => undefined)
+      compute(), prepareScans(frames).catch(() => undefined), s.attentionFrames && prepareHeat(s.attentionFrames).catch(() => undefined)
     ]);
     const {width, height} = motion[0];
     const result = { width, height, energy, motion };
@@ -647,11 +647,10 @@ export function ClinicalConsole({ s, p, controls, compare, details, xai, notes, 
                       }}
                       style={{ transform: "scale(" + zoom + ")" }}
                     >
-                      {i < 2 && scan(f)}
+                      {i < 2 && (raw[f] ? <ScanFrame frames={raw} frame={f} alt={"Scan frame " + (f + 1)} /> : scan(f))}
                       {i === 1 &&
                         (heat[f] && s.lvContours?.[f] ? (
-                          <LvMask contours={s.lvContours} frame={f} frames={heat} threshold={threshold} mode={mask} opacity={opacity / 100}
-                            period={p.play ? 90 / p.speed : 0}>
+                          <LvMask contours={s.lvContours} frame={f} frames={heat} threshold={threshold} mode={mask} opacity={opacity / 100}>
                             <img alt="Grad-CAM" src={heat[f]} />
                           </LvMask>
                         ) : (

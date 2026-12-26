@@ -29,7 +29,7 @@ import { notify } from "../Feedback";
 import "./reports.css";
 export { pixels as preparePixels } from "./ClinicalConsole";
 import { ClinicalConsole, ReportPreparation } from "./ClinicalConsole";
-import { LvMask, type MaskStyle } from "./LvMask";
+import { LvMask, ScanFrame, type MaskStyle } from "./LvMask";
 import { FlowHeart } from "./FlowHeart";
 import "./readout.css";
 import "./review.css";
@@ -151,15 +151,17 @@ function Transport({ p, label = "Report" }: { p: Player; label?: string }) {
     </div>
   );
 }
-function Scan({ s, i, opacity = 0, split = 0, mask = "Off", period = 0 }: {
-  s: Result; i: number; opacity?: number; split?: number; mask?: MaskStyle; period?: number;
+function Scan({ s, i, opacity = 0, split = 0, mask = "Off", synced = false }: {
+  s: Result; i: number; opacity?: number; split?: number; mask?: MaskStyle; synced?: boolean;
 }) {
   const overlay = heat(s, i);
   return (
     <div className="echo-image">
-      <img alt="Ultrasound" src={image(s, i)} draggable={false} />
+      {synced && s.cineloopFrames?.[i]
+        ? <ScanFrame frames={s.cineloopFrames} frame={i} alt="Ultrasound" />
+        : <img alt="Ultrasound" src={image(s, i)} draggable={false} />}
       {(opacity > 0 || mask !== "Off") && (
-        <LvMask contours={s.lvContours} frame={i} frames={s.attentionFrames} mode={mask} period={period} opacity={opacity / 100} split={split}>
+        <LvMask contours={s.lvContours} frame={i} frames={s.attentionFrames} mode={mask} opacity={opacity / 100} split={split}>
           {overlay && <img alt="Grad-CAM" src={overlay} />}
         </LvMask>
       )}
@@ -527,8 +529,7 @@ export function DashboardScreen({
             <div className="explain-grid">
               <div className="viewer surface">
                 <div className="split" data-overlay={visible && opacity > 0}>
-                  <Scan s={s} i={p.frame} opacity={visible ? opacity : 0} split={split} mask={mask}
-                    period={p.play ? 90 / p.speed : 0} />
+                  <Scan s={s} i={p.frame} opacity={visible ? opacity : 0} split={split} mask={mask} synced />
                   <b>Original</b>
                   <b>{!visible || !opacity ? "Map off" : demo ? "Demo overlay" : "AI attention"}</b>
                   <i style={{ left: split + "%" }}>
