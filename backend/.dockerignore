@@ -10,3 +10,4 @@
 !model/nnunet_checkpoint_best.pth
 !model/faiss_reference.index
 !model/reference_metadata.json
+!hosted_r3d.py

@@ -7,9 +7,7 @@ import json
 import base64
 import torch
 import torch.nn as nn
-import torchvision.models.video as video_models
 import numpy as np
-import pandas as pd
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -28,6 +26,7 @@ DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 class EFPredictor3D(nn.Module):
     def __init__(self):
         super().__init__()
+        import torchvision.models.video as video_models
         self.backbone = video_models.r3d_18(weights=None)
         self.backbone.fc = nn.Linear(self.backbone.fc.in_features, 1)
 
@@ -86,6 +85,7 @@ def get_ground_truth_map():
     _ground_truth_map = {}
     if not os.getenv("ECHONET_PUBLIC") and FILELIST_PATH.exists():
         try:
+            import pandas as pd
             df = pd.read_csv(FILELIST_PATH)
             for _, r in df.iterrows():
                 fn = str(r['FileName']).strip().upper()
@@ -106,6 +106,10 @@ def get_model():
     if not MODEL_PATH.exists():
         raise FileNotFoundError(f"Model file not found at {MODEL_PATH}")
 
+    if os.getenv("ECHONET_LOW_MEMORY"):
+        from hosted_r3d import HostedR3D
+        _model = _gradcam = HostedR3D(MODEL_PATH, _embedding_holder)
+        return _model, _gradcam
     model = EFPredictor3D().to(DEVICE)
     state_dict = torch.load(MODEL_PATH, map_location=DEVICE)
     model.load_state_dict(state_dict)
@@ -343,7 +347,7 @@ def _analyze(media_path, original_filename, dataset):
     # Independent, optional segmentation on the identical sampled frames.
     # A missing checkpoint must never prevent the primary EF/CAM result.
     lv_contours = None
-    if (MODEL_PATH.parent / "nnunet_checkpoint_best.pth").is_file():
+    if not os.getenv("ECHONET_LOW_MEMORY") and (MODEL_PATH.parent / "nnunet_checkpoint_best.pth").is_file():
         try:
             from lv_mask import segment
             lv_contours = segment(sampled_bgr, DEVICE)
