@@ -1,17 +1,16 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  Activity,
+  House, Upload, Settings, ChartColumn,
   BarChart2,
   Cpu,
   GraduationCap,
-  ChevronRight,
   Menu,
   X,
-  ArrowRight,
   Command,
 } from "lucide-react";
-import { GithubIcon } from "./ui/GithubIcon";
+import { useStepHighlight } from "../hooks/useScreenSlide";
+import { useReducedMotion } from "../hooks/useReducedMotion";
 
 import type { BackendHealthStatus } from "../lib/api";
 
@@ -30,6 +29,53 @@ interface NavbarProps {
   hasResult?: boolean;
 }
 
+const workflowSteps = [
+  { id: "start", title: "Overview", Icon: House },
+  { id: "upload", title: "Upload", Icon: Upload },
+  { id: "processing", title: "Processing", Icon: Settings },
+  { id: "dashboard", title: "Report", Icon: ChartColumn },
+] as const;
+
+type TabsProps = Pick<NavbarProps, "currentScreen" | "hasResult" | "onNavigate" | "highlightRef">;
+function available(id: ScreenId, current: ScreenId, hasResult = true) {
+  if (id === "dashboard") return hasResult;
+  return id !== "processing" || current === "processing";
+}
+
+function WorkflowTabs({currentScreen, hasResult, onNavigate, highlightRef}: TabsProps) {
+  return (
+    <nav className="workflow-tabs" aria-label="Diagnostic Workflow Steps">
+      <span ref={highlightRef} aria-hidden="true"/>
+      {workflowSteps.map(({id, title, Icon}) => (
+        <button key={id} type="button" aria-current={currentScreen === id ? "step" : undefined}
+          disabled={!available(id, currentScreen, hasResult)} onClick={() => onNavigate(id)}>
+          <Icon aria-hidden="true"/><span>{title}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+// Research dialogs live in the browser top layer and need their own highlight.
+export function ResearchTabs({mainPill, ...props}: Omit<TabsProps, "highlightRef"> & {
+  mainPill: React.RefObject<HTMLSpanElement | null>;
+}) {
+  const {highlightRef, align} = useStepHighlight(useReducedMotion());
+  React.useLayoutEffect(() => { align(); }, [props.currentScreen]);
+  const navigate = (screen: ScreenId) => {
+    // Hand the visible hover position back to the page before the dialog closes.
+    const from = highlightRef.current;
+    const to = mainPill.current;
+    if (from && to && screen !== props.currentScreen) {
+      to.style.transitionDuration = "0ms";
+      to.style.translate = getComputedStyle(from).translate;
+      void getComputedStyle(to).translate;
+    }
+    props.onNavigate(screen);
+  };
+  return <WorkflowTabs {...props} onNavigate={navigate} highlightRef={highlightRef}/>;
+}
+
 export const Navbar: React.FC<NavbarProps> = ({
   highlightRef,
   currentScreen,
@@ -44,191 +90,27 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const workflowSteps: { id: ScreenId; number: string; title: string }[] = [
-    { id: "start", number: "1", title: "Overview" },
-    { id: "upload", number: "2", title: "Upload" },
-    { id: "processing", number: "3", title: "Processing" },
-    { id: "dashboard", number: "4", title: "Report" },
-  ];
-
-  const getStepStatus = (stepId: ScreenId) => {
-    const order: ScreenId[] = ["start", "upload", "processing", "dashboard"];
-    const currentIndex = order.indexOf(currentScreen);
-    const stepIndex = order.indexOf(stepId);
-
-    if (currentScreen === stepId) return "active";
-    if (stepIndex < currentIndex) return "completed";
-    return "upcoming";
-  };
-
   return (
-    <header className="echo-header no-print fixed top-0 left-0 right-0 z-40 h-16 border-b border-[rgba(255,255,255,0.08)] bg-[#050507]/90 backdrop-blur-[24px]">
+    <header data-hero className="echo-header no-print fixed top-0 left-0 right-0 z-40 h-16 border-b border-[rgba(255,255,255,0.08)] bg-[#050507]/90 backdrop-blur-[24px]">
       <div className="mx-auto flex h-full max-w-[1720px] items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Brand Wordmark */}
-        <button
-          type="button"
-          onClick={() => onNavigate("start")}
-          className="group flex items-center gap-2.5 text-left transition-transform hover:scale-[1.01] active:scale-[0.98] cursor-pointer"
-        >
-          <div className="relative flex size-9 items-center justify-center rounded-xl border border-[rgba(134,85,255,0.35)] bg-[rgba(134,85,255,0.1)] shadow-[0_0_16px_rgba(134,85,255,0.2)] transition-transform group-hover:scale-105">
-            <Activity className="size-4 text-[#8655FF]" />
-            <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-current" style={{color:backendStatus?.online?"#3DDC97":"#a1a1b0"}} />
+        <details className="hero-brand" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))e.currentTarget.open=false}} onKeyDown={e=>{if(e.key==="Escape")e.currentTarget.open=false}}>
+          <summary title="Project and system menu"><svg viewBox="0 0 56 36" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M1 20H10L14 15L20 26L27 2L33 33L39 14L43 20H55"/></svg>EchoNet-AI</summary>
+          <div onClick={e=>{const parent=e.currentTarget.closest("details");if(parent)parent.open=false}}>
+            <button onClick={()=>onNavigate("start")}>Overview</button>
+            <button onClick={onRefreshBackend}>Refresh backend · {backendStatus?.online?backendStatus.device?.toUpperCase():"Offline"}</button>
+            <button onClick={onOpenAbout}>VTU Paper</button>
+            <a href="https://github.com/kartik-012/EchoNet_model" target="_blank" rel="noreferrer">GitHub source</a>
+            <button onClick={()=>onNavigate("upload")}>Analyze Echo</button>
           </div>
-          <div className="flex flex-col">
-            <span className="text-[15px] font-medium tracking-tight text-[#F5F5F7]">
-              EchoNet-AI
-            </span>
-            <span className="font-mono text-[9px] tracking-wider text-[#A1A1B0] uppercase">
-              Cardiac DL Platform
-            </span>
-          </div>
-        </button>
-
-        {/* Keep one highlight mounted so interrupted slides can resume in place. */}
-        <nav
-          aria-label="Diagnostic Workflow Steps"
-          className="relative hidden xl:flex items-center gap-1 rounded-full border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] px-2.5 py-1.5 backdrop-blur-md"
-        >
-          <span ref={highlightRef} aria-hidden="true"
-            className="pointer-events-none absolute left-0 rounded-full border border-[#8655FF]/50 bg-[#8655FF]/20 shadow-[0_0_14px_rgba(134,85,255,0.3)]" />
-          {workflowSteps.map((step, idx) => {
-            const status = getStepStatus(step.id);
-            const isClickable =
-              step.id === "start" ||
-              step.id === "upload" ||
-              (step.id === "dashboard" && hasResult) ||
-              (step.id === "processing" && currentScreen === "processing");
-
-            return (
-              <React.Fragment key={step.id}>
-                <button
-                  type="button"
-                  disabled={!isClickable}
-                  aria-current={status === "active" ? "step" : undefined}
-                  onClick={() => isClickable && onNavigate(step.id)}
-                  className={`relative flex items-center gap-2 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
-                    status === "active"
-                      ? "text-white"
-                      : status === "completed"
-                      ? "text-[#A78BFA] hover:text-white cursor-pointer"
-                      : "text-[#A1A1B0]/60 cursor-not-allowed"
-                  }`}
-                >
-                  <span
-                    className={`relative z-10 flex size-4 items-center justify-center rounded-full font-mono text-[10px] ${
-                      status === "active"
-                        ? "bg-[#8655FF] text-white"
-                        : status === "completed"
-                        ? "bg-[#8655FF]/20 text-[#A78BFA]"
-                        : "bg-[rgba(255,255,255,0.05)] text-[#A1A1B0]/60"
-                    }`}
-                  >
-                    {step.number}
-                  </span>
-                  <span className="relative z-10">{step.title}</span>
-                </button>
-                {idx < workflowSteps.length - 1 && (
-                  <ChevronRight className="size-3 text-[rgba(255,255,255,0.2)]" />
-                )}
-              </React.Fragment>
-            );
-          })}
-        </nav>
-
-        {/* Right Action Suite */}
-        <div className="hidden xl:flex items-center gap-2">
-          {backendStatus && (
-            <button
-              type="button"
-              onClick={onRefreshBackend}
-              title={
-                backendStatus.online
-                  ? `FastAPI Backend Live (${backendStatus.device?.toUpperCase() || "CUDA"}) — Click to refresh`
-                  : "Offline Demo Simulation — Start FastAPI on :8000 for live R3D-18 inference"
-              }
-              className={`flex h-9 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[10px] uppercase tracking-wider transition-all active:scale-95 cursor-pointer ${
-                backendStatus.online
-                  ? "border-[rgba(61,220,151,0.35)] bg-[rgba(61,220,151,0.08)] text-[#3DDC97]"
-                  : "border-[rgba(232,184,74,0.3)] bg-[rgba(232,184,74,0.06)] text-[#E8B84A]"
-              }`}
-            >
-              <span
-                className={`size-1.5 rounded-full ${
-                  backendStatus.checking
-                    ? "bg-[#7FD6FF] animate-ping"
-                    : backendStatus.online
-                    ? "bg-[#3DDC97] animate-pulse"
-                    : "bg-[#E8B84A]"
-                }`}
-              />
-              <span>
-                {backendStatus.checking
-                  ? "PROBE..."
-                  : backendStatus.online
-                  ? `${(backendStatus.device || "CUDA").toUpperCase()} LIVE`
-                  : "DEMO MODE"}
-              </span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onOpenPipeline}
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.03)] px-3 text-[12px] text-[#A1A1B0] transition-all hover:border-[rgba(255,255,255,0.22)] hover:text-[#F5F5F7] active:scale-95 cursor-pointer"
-          >
-            <Cpu className="size-3.5 text-[#7FD6FF]" />
-            <span>Architecture</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenValidation}
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.03)] px-3 text-[12px] text-[#A1A1B0] transition-all hover:border-[rgba(255,255,255,0.22)] hover:text-[#F5F5F7] active:scale-95 cursor-pointer"
-          >
-            <BarChart2 className="size-3.5 text-[#3DDC97]" />
-            <span>Validation</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenAbout}
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.03)] px-3 text-[12px] text-[#A1A1B0] transition-all hover:border-[rgba(255,255,255,0.22)] hover:text-[#F5F5F7] active:scale-95 cursor-pointer"
-          >
-            <GraduationCap className="size-3.5 text-[#A78BFA]" />
-            <span>VTU Paper</span>
-          </button>
-
+        </details>
+        <WorkflowTabs {...{highlightRef, currentScreen, hasResult, onNavigate}} />
+        <div className="workflow-actions">
+          <button type="button" onClick={onOpenPipeline}><Cpu/>Architecture</button>
+          <button type="button" onClick={onOpenValidation}><BarChart2/>Validation</button>
           {onOpenCommandPalette && (
-            <button
-              type="button"
-              onClick={onOpenCommandPalette}
-              aria-label="Open Quick Command Palette (Ctrl+K)"
-              title="Command Palette (Ctrl+K)"
-              className="flex h-9 items-center gap-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.03)] px-2.5 font-mono text-[11px] text-[#A1A1B0] transition-all hover:border-[#8655FF]/50 hover:text-[#F5F5F7] active:scale-95 cursor-pointer"
-            >
-              <Command className="size-3 text-[#8655FF]" />
-              <span>K</span>
-            </button>
-          )}
-
-          <a
-            href="https://github.com/kartik-012/EchoNet_model"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="View EchoNet-AI Source on GitHub"
-            className="flex size-9 items-center justify-center rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.03)] text-[#A1A1B0] transition-all hover:border-[rgba(255,255,255,0.22)] hover:text-[#F5F5F7] active:scale-95"
-          >
-            <GithubIcon className="size-4" />
-          </a>
-
-          {currentScreen !== "upload" && currentScreen !== "processing" && (
-            <button
-              type="button"
-              onClick={() => onNavigate("upload")}
-              className="flex h-9 items-center gap-2 rounded-full border border-[rgba(134,85,255,0.5)] bg-[rgba(134,85,255,0.16)] px-3.5 text-[12px] font-medium text-[#F5F5F7] shadow-[0_0_16px_rgba(134,85,255,0.22)] transition-all hover:bg-[#8655FF] hover:shadow-[0_0_24px_rgba(134,85,255,0.45)] active:scale-95 cursor-pointer"
-            >
-              <span>Analyze Echo</span>
-              <ArrowRight className="size-3.5" />
+            <button type="button" onClick={onOpenCommandPalette}
+              aria-label="Open Quick Command Palette (Ctrl+K)" title="Command Palette (Ctrl+K)">
+              <Command />
             </button>
           )}
         </div>
@@ -284,6 +166,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   type="button"
                   key={step.id}
+                  disabled={!available(step.id, currentScreen, hasResult)}
                   onClick={() => {
                     onNavigate(step.id);
                     setMobileMenuOpen(false);
@@ -294,8 +177,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                       : "text-[#A1A1B0] hover:bg-[rgba(255,255,255,0.04)]"
                   }`}
                 >
-                  <span>
-                    {step.number}. {step.title}
+                  <span className="flex items-center gap-2">
+                    <step.Icon className="size-4" />{step.title}
                   </span>
                   {currentScreen === step.id && (
                     <span className="size-1.5 rounded-full bg-[#8655FF]" />

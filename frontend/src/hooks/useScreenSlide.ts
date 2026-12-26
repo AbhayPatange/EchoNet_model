@@ -1,13 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ScreenId } from "../components/Navbar";
 
-const order: ScreenId[] = ["start", "upload", "dashboard"];
+const order: ScreenId[] = ["start", "upload", "processing", "dashboard"];
 
-function useStepHighlight(reduced: boolean) {
+export function useStepHighlight(reduced: boolean) {
   const highlightRef = useRef<HTMLSpanElement>(null);
-  const previousLeft = useRef<number | null>(null);
-  const navMotion = useRef<Animation | null>(null);
-  const pillMotion = useRef<Animation | null>(null);
   const hovered = useRef<HTMLButtonElement | null>(null);
 
   function align(options?: KeyframeAnimationOptions, preview = false) {
@@ -19,25 +16,14 @@ function useStepHighlight(reduced: boolean) {
     }
     const tab = hovered.current ?? nav?.querySelector<HTMLButtonElement>('button[aria-current="step"]');
     if (!pill || !nav || !tab) return;
-    const bounds = nav.getBoundingClientRect();
-    const current = pill.getBoundingClientRect();
-    const next = tab.getBoundingClientRect();
-    const left = bounds.left + nav.clientLeft;
-    const from = { translate: `${current.left - left}px`, width: `${current.width}px` };
-    const to = { translate: `${next.left - left}px`, width: `${next.width}px` };
-    // Hover only moves the pill. Leave the header's page transition running.
-    if (!preview) {
-      const offset = parseFloat(getComputedStyle(nav).translate) || 0;
-      const layoutLeft = bounds.left - offset;
-      const shift = (previousLeft.current ?? layoutLeft) - layoutLeft + offset;
-      previousLeft.current = layoutLeft;
-      navMotion.current?.cancel();
-      if (options && shift) navMotion.current = nav.animate([{ translate: `${shift}px` }, { translate: "0px" }], options);
-    }
-    pillMotion.current?.cancel();
-    Object.assign(pill.style, to, { height: `${next.height}px` });
-    if (!options || !next.width || !current.width) return;
-    pillMotion.current = pill.animate([from, to], options);
+    // All four slots are equal. Retarget one compositor transition from
+    // its current painted position, including interrupted clicks and reversals.
+    const index = Array.prototype.indexOf.call(nav.querySelectorAll("button"), tab);
+    const destination = index * 100 + "%";
+    if (pill.style.translate === destination) return;
+    pill.style.transitionDuration = reduced || !options ? "0ms" : options.duration + "ms";
+    pill.style.transitionTimingFunction = options?.easing ?? "ease";
+    pill.style.translate = destination;
   }
 
   useLayoutEffect(() => {
@@ -73,11 +59,8 @@ function useStepHighlight(reduced: boolean) {
     nav.addEventListener("pointermove", move);
     nav.addEventListener("pointerleave", leave);
     nav.addEventListener("pointercancel", leave);
-    const observer = new ResizeObserver(() => align(undefined, !!hovered.current));
-    observer.observe(nav);
-    nav.querySelectorAll("button").forEach(button => observer.observe(button));
+    align();
     return () => {
-      observer.disconnect();
       nav.removeEventListener("pointermove", move);
       nav.removeEventListener("pointerleave", leave);
       nav.removeEventListener("pointercancel", leave);
@@ -90,7 +73,7 @@ export function useScreenSlide(screen: ScreenId, reduced: boolean) {
   const { highlightRef, align } = useStepHighlight(reduced);
   const stage = useRef<HTMLElement>(null);
   const last = useRef(screen);
-  const running = useRef(new Map<HTMLElement, Animation>());
+  const running = useRef(new Map<HTMLElement, { animation: Animation; start: number; distance: number }>());
   const [heartInSlide, setHeartInSlide] = useState(false);
 
   useLayoutEffect(() => {
@@ -103,22 +86,26 @@ export function useScreenSlide(screen: ScreenId, reduced: boolean) {
     for (const el of panels) el.inert = el !== target;
 
     const active = running.current;
-    // Measure before canceling so a reversal starts at the last painted position.
+    // Sample the eased animation progress without forcing layout on either panel.
     const positions = new Map<HTMLElement, number>();
-    const { left, width } = root.getBoundingClientRect();
-    if (!reduced && width && source && target && source !== target) {
-      for (const [el, animation] of active) {
+    if (!reduced && source && target && source !== target) {
+      for (const [el, {animation, start, distance}] of active) {
         if (animation.playState === "finished") continue;
-        const x = (el.getBoundingClientRect().left - left) / width;
+        const progress = animation.effect?.getComputedTiming().progress ?? 0;
+        const x = start - distance * progress;
         if (Math.abs(x) < 1) positions.set(el, x);
       }
       if (!positions.size) positions.set(source, 0);
     }
-    for (const animation of active.values()) animation.cancel();
+    for (const {animation} of active.values()) animation.cancel();
+    active.forEach((_, el) => {
+      delete el.dataset.sliding;
+      delete el.dataset.slidingTarget;
+    });
     active.clear();
     if (!positions.size || !target) {
       align(reduced || previous === screen ? undefined : {
-        duration: 780, easing: "cubic-bezier(.65,0,.2,1)", fill: "backwards",
+        duration: 560, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards",
       });
       setHeartInSlide(false);
       return;
@@ -132,23 +119,36 @@ export function useScreenSlide(screen: ScreenId, reduced: boolean) {
     }
     const distance = positions.get(target)!;
     const interrupted = positions.size > 2 || Math.abs(distance) < .999;
-    const duration = (interrupted ? 540 : 780) * Math.min(1, Math.sqrt(Math.abs(distance)));
+    const duration = (interrupted ? 440 : 580) * Math.min(1, Math.sqrt(Math.abs(distance)));
     const options: KeyframeAnimationOptions = {
-      duration, fill: "backwards",
-      easing: interrupted ? "cubic-bezier(.22,.74,.25,1)" : "cubic-bezier(.65,0,.2,1)",
+      duration, fill: "both",
+      easing: interrupted ? "cubic-bezier(0.22, 0.78, 0.25, 1)" : "cubic-bezier(0.32, 0.04, 0.16, 1)",
     };
     align(options);
-    const frame = (x: number) => ({
-      translate: `${x * 100}% 0`,
-      visibility: "visible",
-    });
+    const frame = (x: number) => {
+      const depth = Math.min(1, Math.abs(x));
+      const sc = 1 - 0.036 * depth;
+      const op = 1 - 0.65 * Math.pow(depth, 1.3);
+      return {
+        transform: `perspective(1400px) translate3d(${x * 100}%,0,0) scale(${sc.toFixed(4)})`,
+        opacity: Number(op.toFixed(3)),
+      };
+    };
     for (const [el, x] of positions) {
-      active.set(el, el.animate([frame(x), frame(x - distance)], options));
+      el.dataset.sliding = "";
+      if (el === target) el.dataset.slidingTarget = "";
+      const animation = el.animate([frame(x), frame(x - distance)], options);
+      active.set(el, {animation, start: x, distance});
     }
     setHeartInSlide(panels.some(el => el.dataset.panel === "start" && positions.has(el)));
-    const arrival = active.get(target)!;
+    const arrival = active.get(target)!.animation;
     arrival.onfinish = () => {
-      if (active.get(target) !== arrival) return;
+      if (active.get(target)?.animation !== arrival) return;
+      active.forEach(({animation}, el) => {
+        delete el.dataset.sliding;
+        delete el.dataset.slidingTarget;
+        animation.cancel();
+      });
       active.clear();
       setHeartInSlide(false);
     };

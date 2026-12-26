@@ -15,7 +15,8 @@ function CineRibbon({ frames, index, onSeek, pause, loop, position, playing, vis
   const count = frames.length;
   const [dragPosition, setDragPosition] = useState<number | null>(null);
   const reduced = useReducedMotion();
-  const cursor = reduced ? index : dragPosition ?? position;
+  // Match the playback clock without accelerating and braking at every frame.
+  const cursor = reduced ? index : dragPosition ?? (playing ? position : index);
   const move = (i: number) => onSeek(loop ? ((i % count) + count) % count : Math.max(0, Math.min(count-1, i)));
   return <div className="cine-ribbon" role="slider" tabIndex={visible?0:-1}
     aria-label="Scrub sampled frames" aria-valuemin={1} aria-valuemax={count} aria-valuenow={index+1}
@@ -68,8 +69,7 @@ function CineRibbon({ frames, index, onSeek, pause, loop, position, playing, vis
       return <span key={i} data-frame={i} aria-current={i===index} className="cine-tile"
         style={{
           transform: `translate(-50%, -50%) translate(${x}%, ${-1.6*distance**2}%) rotateZ(${-offset*0.85}deg) perspective(450px) rotateY(${-offset*6}deg) scale(${.975 + proximity*.035 - distance*.043})`,
-          opacity: Math.min(.93 + .07*proximity - distance*.056, 5 - distance),
-          backgroundColor: `rgba(169,130,255,${.26*proximity})`,
+          opacity: Math.min(.93 + .07*proximity - distance*.045, Math.max(0,(4.54 - distance)*1.8)),
           zIndex: 6-Math.round(distance),
         }}>
         <img draggable={false} src={src} alt="" />
@@ -241,11 +241,18 @@ export function StudyViewer({ data, status, opening }: {
     if (!el || !hasVideo || !playing || !data?.fps) { el?.pause(); return; }
     const fps=data.fps, last=data.count-1;
     let cancelled = false, frame = 0;
+    // Let the video keep time offscreen without rebuilding the filmstrip on every tick.
+    const panel = el.closest<HTMLElement>("[data-panel]");
+    let hiddenAt = 0;
     const update = () => {
+      frame = requestAnimationFrame(update);
+      if (panel?.inert) {
+        hiddenAt ||= performance.now();
+        if (performance.now() - hiddenAt > 800) return;
+      } else hiddenAt = 0;
       const current = Math.min(last, el.currentTime * fps);
       setSourceIndex(Math.round(current));
       setPosition(current * (count-1) / Math.max(1,last));
-      frame = requestAnimationFrame(update);
     };
     el.play().then(() => { if (!cancelled) update(); }).catch(() => {
       if (!cancelled) setVideoFailed(true);
@@ -261,8 +268,14 @@ export function StudyViewer({ data, status, opening }: {
     // One clock drives the continuous strip and the nearest decoded image.
     let previous = performance.now();
     let frame = 0;
+    const panel = viewer.current?.closest<HTMLElement>("[data-panel]");
     const period = 1000 * duration / (count * speed);
     const tick = (now: number) => {
+      // Keep elapsed time, but skip hidden React renders until the slide back.
+      if (panel?.inert && !panel.hasAttribute("data-sliding")) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
       const delta = Math.max(0, now - previous) / period;
       previous = now;
       setPosition(p => loop ? (p + delta) % count : Math.min(count - 1, p + delta));
@@ -342,8 +355,8 @@ export function StudyViewer({ data, status, opening }: {
         {playing && canPlay ? <Pause fill="currentColor"/> : <Play fill="currentColor"/>}
       </button>
       <button disabled={!canPlay} aria-label="Previous frame" onClick={() => step(-1)}><ChevronLeft /></button>
-      <output>{count ? String(active+1).padStart(2,"0") : "–"} / {length || "–"}</output>
       <button disabled={!canPlay} aria-label="Next frame" onClick={() => step(1)}><ChevronRight /></button>
+      <output>{count ? String(active+1).padStart(2,"0") : "–"} / {length || "–"}</output>
       <input type="range" aria-label="Frame timeline" min="0" max={Math.max(0,length-1)} value={active} disabled={!canPlay}
         style={{backgroundSize: `${100*active / Math.max(1,length-1)}% 100%`}} onChange={e => scrub(+e.target.value)} />
       <select disabled={!canPlay} aria-label="Playback speed" value={speed} onChange={e => setSpeed(+e.target.value)}>

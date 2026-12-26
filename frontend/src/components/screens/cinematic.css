@@ -1,0 +1,825 @@
+/* Design space follows the 16:9 reference, with a separate stacked mobile layout. */
+.echo-header[data-hero],
+body .intro-veil,
+.workflow-stage .echo-start {
+  font-family: "Outfit Variable", sans-serif;
+  --u: min(1vw, 1.81vh);
+}
+.echo-header[data-hero] {
+  background: #090a13ed;
+  border-color: #383949;
+  height: clamp(56px, 8.4vh, 92px);
+}
+.echo-header[data-hero] > div:first-child {
+  max-width: none;
+  padding-inline: 4vw;
+}
+.hero-brand {
+  position: relative;
+}
+.hero-brand summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  font-size: clamp(21px, 2vw, 38px);
+  letter-spacing: -0.025em;
+  font-weight: 650;
+  list-style: none;
+}
+.hero-brand summary svg {
+  width: 1.83em;
+  color: #c39aff;
+  filter: drop-shadow(0 0 6px #8855ff80);
+}
+.hero-brand > div,
+.echo-start .heart-dock .sim-tools {
+  position: absolute;
+  top: 125%;
+  padding: 10px;
+  background: #10111ff5;
+  border: 1px solid #514c70;
+  border-radius: 16px;
+  box-shadow: 0 18px 60px #0009;
+  display: grid;
+  min-width: 215px;
+  z-index: 10;
+}
+.hero-brand > div > * {
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.hero-brand > div > *:hover {
+  background: #ae81ff2b;
+}
+.echo-header .workflow-tabs,
+.echo-header .workflow-actions {
+  display: none;
+}
+.echo-header[data-hero] ~ .workflow-stage {
+  padding-top: clamp(56px, 8.4vh, 92px);
+}
+
+@media (min-width: 740px) {
+  .echo-header[data-hero],
+  .research-view header:has(.workflow-tabs) {
+    height: clamp(46px, 5.15vh, 68px);
+    background: linear-gradient(100deg, #0d0819, #1f1230, #0c0816);
+    border-bottom: 1px solid #51415f;
+  }
+  .echo-header[data-hero] ~ .workflow-stage {
+    padding-top: clamp(46px, 5.15vh, 68px);
+  }
+  .echo-header[data-hero] > div:first-child {
+    padding-inline: 1.6vw;
+  }
+  .research-view header:has(.workflow-tabs) {
+    width: 100vw;
+    margin-inline: 0;
+    padding: 0 1.6vw;
+  }
+  .hero-brand summary,
+  .research-view header:has(.workflow-tabs) strong {
+    font: 650 max(14px, 1.8vw) "Outfit Variable", sans-serif;
+    letter-spacing: -.025em;
+    gap: .35em;
+  }
+  .research-view header:has(.workflow-tabs) strong svg { width: 1.83em; color: #c39aff; filter: drop-shadow(0 0 6px #8855ff80) }
+  .echo-header[data-hero] .workflow-actions + div,
+  .echo-header[data-hero] > div:nth-child(2) { display: none }
+  :is(.echo-header[data-hero], .research-view header) nav.workflow-tabs {
+    display: flex;
+    align-items: center;
+    position: absolute;
+    left: 44.5%;
+    transform: translateX(-50%);
+    padding: .3vw;
+    gap: 0;
+    width: 45vw;
+    border: 1px solid #806498;
+    background: #261b37;
+    border-radius: .68vw;
+  }
+  :is(.echo-header[data-hero], .research-view header) nav.workflow-tabs button {
+    display: inline-flex;
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    width: 25%;
+    gap: .5em;
+    padding: 0;
+    height: clamp(30px, 3.36vh, 45px);
+    font: 400 max(10px, 1.08vw) "Outfit Variable", sans-serif;
+    color: #eeeef6;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    cursor: pointer;
+  }
+  :is(.echo-header[data-hero], .research-view header) nav.workflow-tabs button:disabled {
+    color: #aaa2bb;
+    cursor: not-allowed;
+  }
+  :is(.echo-header[data-hero], .research-view header) nav.workflow-tabs button[aria-current] {
+    color: white;
+    font-weight: 400;
+  }
+  :is(.echo-header[data-hero], .research-view header) nav.workflow-tabs button svg {
+    width: 1.18em;
+    height: 1.18em;
+  }
+  :is(.echo-header[data-hero], .research-view header) nav.workflow-tabs > span:first-child {
+    position: absolute;
+    pointer-events: none;
+    left: .3vw;
+    top: .3vw;
+    bottom: .3vw;
+    width: calc((100% - .6vw) / 4);
+    transition-property: translate;
+    will-change: translate;
+    border: 1px solid #b397ff9c;
+    border-radius: .46vw;
+    background: linear-gradient(155deg, #be83ff, #762ce4);
+    box-shadow: inset 0 1px #ffffff90, 0 0 12px #8550ff36;
+  }
+  :is(.echo-header[data-hero], .research-view header) .workflow-actions {
+    display: flex;
+    align-items: center;
+    gap: .9vw;
+  }
+  :is(.echo-header[data-hero], .research-view header) .workflow-actions > button {
+    display: inline-flex;
+    gap: .42em;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font: 400 max(10px, 1vw) "Outfit Variable", sans-serif;
+    padding: .28em 1em;
+    height: auto;
+    background: transparent;
+    border: 1px solid #67567b;
+    border-radius: .5em;
+    cursor: pointer;
+    transition:
+      background var(--dur-hover, 200ms) var(--ease-hover, ease),
+      border-color var(--dur-hover, 200ms) var(--ease-hover, ease),
+      box-shadow var(--dur-ui, 260ms) var(--ease-hover, ease),
+      translate var(--dur-hover, 200ms) var(--ease-hover, ease),
+      scale var(--dur-press, 110ms) var(--ease-press, ease-out);
+  }
+  :is(.echo-header[data-hero], .research-view header) .workflow-actions > button:is(:hover,[aria-pressed=true]) {
+    background: #40265f;
+    border-color: #b788ff;
+  }
+  :is(.echo-header[data-hero], .research-view header) .workflow-actions button svg {
+    width: 1.2em;
+    height: 1.2em;
+    color: #e8dcff;
+  }
+  :is(.echo-header[data-hero], .research-view header) .workflow-actions button[aria-label] {
+    width: 2.68em;
+    height: 1.8em;
+    padding: 0;
+    font-size: 1.14vw;
+  }
+}
+@media (min-width: 740px) and (max-width: 950px) {
+  :is(.echo-header[data-hero], .research-view header) .workflow-actions > button {
+    padding-inline: .54em;
+  }
+  :is(.echo-header[data-hero], .research-view header) nav.workflow-tabs button {
+    gap: .35em;
+  }
+}
+@media (max-width: 739px) {
+  .research-view header .workflow-actions svg { display: none }
+  .echo-header[data-hero] {
+    background: linear-gradient(100deg, #0d0819, #1f1230, #0c0816);
+  }
+}
+.workflow-stage .echo-start {
+  background:
+    radial-gradient(ellipse 31% 58% at 62% 41%, #30203d99, transparent 79%),
+    linear-gradient(150deg, #070a12, #05050d 70%);
+  overflow-x: hidden;
+}
+.pulse-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+.echo-start .ec-visual:before,
+.echo-start .ec-visual:after,
+.echo-start .ec-model:before {
+  display: none;
+}
+.echo-start .ec-layout .ec-kicker {
+  font: 500 calc(1.31 * var(--u)) "Outfit Variable";
+  color: #a7fff2;
+  letter-spacing: 0.045em;
+}
+.echo-start .ec-kicker:before {
+  background: #91fff0;
+  box-shadow: 0 0 14px #62e9e6;
+  width: 0.7em;
+  height: 0.7em;
+}
+.echo-start .ec-layout .ec-copy h1 {
+  font: 750 calc(6.55 * var(--u)) / 1.05 "Outfit Variable";
+  white-space: nowrap;
+  margin: 0.15em 0;
+  letter-spacing: -0.045em;
+}
+.echo-start .ec-layout .ec-copy h1 span:nth-last-child(-n + 2) {
+  background: linear-gradient(#dabaff, #b58af3);
+  background-clip: text;
+  color: transparent;
+}
+.echo-start .ec-layout .ec-copy h2 {
+  font: 400 calc(2.86 * var(--u)) / 1.1 "Outfit Variable";
+  letter-spacing: -0.013em;
+  margin: 0;
+  color: #f7f6fe;
+}
+.echo-start .ec-layout .ec-description {
+  margin: 0.58em 0 0;
+  padding: 0;
+  font: 340 calc(1.44 * var(--u)) / 1.32 "Outfit Variable";
+  letter-spacing: -0.007em;
+  color: #d3d6e1;
+  white-space: nowrap;
+}
+.echo-start .ec-layout .ec-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  align-self: start;
+  margin: 0;
+  padding: 0;
+}
+.echo-start .ec-metrics {
+  display: grid;
+  grid-template-columns: 30% 30% 40%;
+  margin: 0;
+  width: 100%;
+  gap: 0;
+}
+.echo-start .ec-metrics > div + div {
+  border-left: 1px solid #4e4f61;
+  padding-left: 24%;
+}
+.echo-start .ec-metrics > div:last-child {
+  padding-left: 18%;
+}
+.echo-start .ec-metrics .ec-glass {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column-reverse;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  gap: 0.18em;
+  backdrop-filter: none;
+  border-radius: 0;
+}
+.echo-start .ec-metrics strong {
+  color: #fff;
+  font: 650 calc(2.05 * var(--u)) / 1.05 "Outfit Variable";
+  letter-spacing: -0.014em;
+  white-space: nowrap;
+}
+.echo-start .ec-metrics .ec-label {
+  font: 350 calc(1.34 * var(--u)) / 1.1 "Outfit Variable";
+  color: #bfc5d8;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.ec-metrics .ec-label svg {
+  display: none;
+}
+.echo-start .ec-actions .ec-primary {
+  display: grid;
+  grid-template-columns: 59% 37%;
+  gap: 4%;
+  margin: calc(3.55 * var(--u)) 0 0;
+  font: 500 calc(1.42 * var(--u)) "Outfit Variable";
+}
+.echo-start .ec-actions .ec-primary button {
+  min-height: 0;
+  height: calc(4.08 * var(--u));
+  padding: 0;
+  border-radius: calc(0.86 * var(--u));
+  font-size: inherit;
+  gap: 0.55em;
+  white-space: nowrap;
+}
+.echo-start .ec-actions .ec-primary .ec-analyze {
+  color: #fff;
+  background: linear-gradient(175deg, #ac77ff, #7841e9 64%, #6325c8);
+  border: 1px solid #bd98ff;
+  box-shadow:
+    inset 0 1px #f3dbff9c,
+    0 0 24px #8b5cff32;
+  font-weight: 600;
+}
+.echo-start .ec-actions .ec-primary .ec-spec {
+  border: 1px solid #838399;
+  background: #0a0b14bb;
+  font-weight: 400;
+}
+.echo-start .ec-links {
+  display: flex;
+  gap: 1.25em;
+  margin: calc(2.1 * var(--u)) 0 0;
+  font: 350 calc(1.32 * var(--u)) "Outfit Variable";
+  color: #eef;
+}
+.echo-start .ec-links svg {
+  color: #c7a8ff;
+}
+.echo-start .ec-links button {
+  padding: 0;
+}
+.echo-start .ec-credit {
+  font-size: 10px;
+  color: #9695a9;
+  bottom: 1.8vh;
+  right: 0;
+  z-index: 3;
+}
+.echo-start .ec-layout .ec-disclaimer {
+  position: absolute;
+  bottom: 3.2%;
+  width: 100%;
+  left: 0;
+  margin: 0;
+  text-align: center;
+  color: #c9cfe3;
+  font: 380 calc(1.2 * var(--u)) "Outfit Variable";
+}
+@media (min-width: 901px) {
+  .echo-start .ec-layout {
+    width: min(100%, 181vh);
+    height: 100%;
+    min-height: 0;
+    display: block;
+    margin: auto;
+    padding: 0;
+  }
+  .echo-start .ec-copy,
+  .echo-start .ec-actions {
+    position: absolute;
+    left: 4.1%;
+    width: 38.45%;
+    z-index: 2;
+  }
+  .echo-start .ec-copy {
+    bottom: 52.7%;
+  }
+  .echo-start .ec-actions {
+    top: 53.5%;
+  }
+  .echo-start .ec-layout .ec-visual {
+    position: absolute;
+    inset: 0 0 0 42%;
+    margin: 0;
+    height: 100%;
+  }
+  .echo-start .ec-layout .ec-model {
+    inset: -3% 24% 15% -8%;
+  }
+  .echo-start .ec-layout .ec-panels {
+    inset: 0;
+    pointer-events: none;
+  }
+  .echo-start .ec-layout .ec-panel {
+    display: block;
+    right: 6.5%;
+    width: 29.3%;
+    top: 13.2%;
+    height: 15.6%;
+    left: auto;
+    bottom: auto;
+  }
+  .echo-start .ec-layout .ec-panel:last-child {
+    top: 53.3%;
+  }
+  .echo-start .ec-layout .ec-panel:before {
+    display: none;
+  }
+}
+.echo-start .ec-layout .ec-panel .ec-glass {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  flex-direction: column;
+  background: linear-gradient(140deg, #2527388c, #090b15b8);
+  border: 1px solid #757792b0;
+  box-shadow:
+    inset 0 0 22px #b6cbfe16,
+    inset 0 1px #fff3,
+    0 6px 24px #0003;
+  color: #e6e8f8;
+  gap: 0.16em;
+  font: 400 calc(1.34 * var(--u)) "Outfit Variable";
+  padding: 0.65em 1.25em;
+  border-radius: 1em;
+}
+.echo-start .ec-panel .ec-glass strong {
+  font: 700 2.45em/1 "Outfit Variable";
+  color: #c4a1ff;
+  letter-spacing: -0.03em;
+}
+.ef-orbit {
+  width: 32%;
+  aspect-ratio: 1;
+  position: absolute;
+  top: 50%;
+  right: 7%;
+  translate: 0 -50%;
+  border-radius: 50%;
+  background: conic-gradient(#b78bff var(--fill), #252838 var(--fill));
+  mask: radial-gradient(closest-side, transparent 69%, black 72%);
+}
+.echo-start .ec-layout .ec-panel .ec-monitor {
+  align-items: center;
+  padding: 0.65em 0.9em;
+  gap: 0.5em;
+  white-space: nowrap;
+}
+.ec-monitor span i,
+.intro-caption > i {
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  background: #8cffe2;
+  margin: 0 0.3em;
+  box-shadow: 0 0 10px #6fffdc9e;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.ec-monitor .ec-wave {
+  filter: drop-shadow(0 0 6px #48fff979);
+}
+.ec-monitor .ec-wave path {
+  stroke-width: 2.8;
+  stroke: #8dffec;
+}
+.echo-start .ec-layout .heart-dock {
+  position: absolute;
+  top: 80.4%;
+  left: 10%;
+  bottom: auto;
+  transform: none;
+  translate: none;
+  width: 74.5%;
+  margin: 0;
+  border-radius: 1em;
+  border: 1px solid #777a97;
+  background: linear-gradient(#1c2031, #090a13);
+  padding: calc(0.65 * var(--u));
+  box-shadow: inset 0 1px #fff3;
+  display: block;
+  z-index: 5;
+  font-size: calc(1.2 * var(--u));
+}
+.echo-start .heart-dock .mode-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0;
+}
+.echo-start .heart-dock .mode-row button {
+  font: 430 1em "Outfit Variable";
+  height: 2.6em;
+  border-radius: 0.6em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8em;
+  white-space: nowrap;
+}
+.mode-row svg {
+  width: 1.46em;
+  height: 1.46em;
+  stroke-width: 1.55;
+}
+.echo-start .mode-row button[aria-pressed="true"] {
+  background: linear-gradient(160deg, #935ce7, #462574);
+  box-shadow:
+    inset 0 0 0 1px #cfaaff80,
+    inset 0 2px #ffffff30;
+}
+.echo-start .heart-dock .sim-toggle {
+  position: absolute;
+  left: 101%;
+  top: 10%;
+  height: 80%;
+  color: #c4b4e8;
+}
+.echo-start .heart-dock .sim-tools {
+  top: auto;
+  bottom: 110%;
+  right: 0;
+  width: 100%;
+  display: flex;
+  gap: 0.5em;
+  flex-wrap: wrap;
+}
+.echo-start .heart-dock .sim-tools label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 128px;
+}
+
+
+
+body .intro-veil {
+  background: transparent;
+}
+body .intro-caption {
+  top: 63.7%;
+  font-size: calc(1.4 * var(--u));
+  color: #eee8ff;
+  font-weight: 300;
+}
+body .intro-caption strong {
+  font: 730 calc(7.85 * var(--u)) / 1.06 "Outfit Variable";
+  letter-spacing: -0.04em;
+}
+body .intro-caption strong em {
+  color: white;
+}
+body .intro-caption p {
+  font: 300 calc(1.75 * var(--u)) "Outfit Variable";
+  letter-spacing: 0.56em;
+}
+body .intro-track {
+  width: 41.5%;
+  height: calc(0.49 * var(--u));
+  margin: 5.2vh auto 1.8vh;
+  border-radius: 8px;
+}
+body .intro-track b {
+  background: linear-gradient(90deg, #a268ff, #e6caff);
+  box-shadow:
+    0 0 16px #8e46ff,
+    0 0 6px #ae7aff;
+  border-radius: 8px;
+}
+body .intro-veil button {
+  background: #060711cc;
+  border-color: #a991d6;
+  outline: none;
+  border-radius: 0.6em;
+  padding: 0.55em 1.3em;
+  font: 400 calc(1.19 * var(--u)) "Outfit Variable";
+}
+@media (max-width: 900px) {
+  .workflow-stage .echo-start,
+  body .intro-veil {
+    --u: min(2.19vw, 14px);
+  }
+  .echo-start .ec-layout {
+    display: flex;
+    flex-direction: column;
+    width: 92%;
+    padding: 24px 0 16px;
+    align-items: stretch;
+  }
+  .echo-start .ec-layout .ec-copy,
+  .echo-start .ec-layout .ec-actions {
+    align-self: stretch;
+  }
+  .echo-start .ec-layout .ec-description {
+    white-space: normal;
+    font-size: 1em;
+  }
+  .echo-start .ec-layout .ec-visual {
+    height: clamp(340px, 91vw, 530px);
+    margin: 10px 0;
+    order: 1;
+  }
+  .echo-start .ec-layout .ec-model {
+    inset: 0 10% 17% -12%;
+  }
+  .echo-start .ec-layout .ec-panels {
+    inset: 12% 0 33% 0;
+  }
+  .echo-start .ec-layout .ec-panel {
+    display: block;
+    right: 0;
+    left: auto;
+    top: 0;
+    width: 31%;
+  }
+  .echo-start .ec-layout .ec-panel:last-child {
+    bottom: 0;
+    top: auto;
+  }
+  .echo-start .ec-layout .ec-panel .ec-glass {
+    font-size: clamp(9px, 2.2vw, 14px);
+    height: 6.5em;
+    padding: 0.5em;
+  }
+  .echo-start .ec-layout .heart-dock {
+    top: auto;
+    bottom: 4px;
+    left: 0;
+    width: 91%;
+    font-size: clamp(10px, 2.2vw, 16px);
+  }
+  .echo-start .heart-dock .mode-row button {
+    gap: 0.35em;
+    padding: 0 4px;
+  }
+  .echo-start .ec-layout .ec-actions {
+    order: 2;
+  }
+  .echo-start .ec-layout .ec-disclaimer,
+  .echo-start .ec-credit {
+    position: static;
+    margin: 16px auto 0;
+    font-size: 11px;
+  }
+  .echo-start .ec-copy h2 br {
+    display: none;
+  }
+  .echo-start .ec-layout .ec-links {
+    font-size: 14px;
+  }
+  .echo-start .ec-actions .ec-primary button {
+    min-height: 44px;
+  }
+  body .intro-track {
+    width: 73%;
+  }
+  body .intro-caption {
+    top: 61%;
+  }
+
+}
+
+
+body:has(.intro-veil) .workflow-stage .echo-start {
+  background: radial-gradient(ellipse 42% 53% at 50% 33%, #25103477, transparent 75%), #05050b;
+}
+
+body .intro-veil button:focus-visible {
+  outline-offset: 3px;
+}
+@media (min-width: 901px) {
+  .echo-start .ec-layout .ec-copy h1 {
+    font-size: calc(6.77 * var(--u));
+  }
+  .echo-start .ec-layout .ec-copy h2 {
+    font-size: calc(2.94 * var(--u));
+    font-weight: 350;
+  }
+  .echo-start .ec-layout .ec-description {
+    font-size: calc(1.48 * var(--u));
+  }
+  .echo-start .ec-layout .ec-panel .ec-glass {
+    backdrop-filter: blur(18px);
+  }
+}
+
+.heart-leads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: white;
+  filter: drop-shadow(0 0 4px #fff6);
+}
+.heart-leads path {
+  stroke: #ffffffea;
+  stroke-width: 1.35;
+  vector-effect: non-scaling-stroke;
+  fill: none;
+}
+body:has(.intro-veil:not([data-exit])) .heart-leads,
+.echo-start .ec-visual:has(.anatomy-pin, .cut-note) .heart-leads {
+  display: none;
+}
+@media (max-width: 900px) {
+  .heart-leads {
+    display: none;
+  }
+}
+.echo-start .ec-layout .ec-panel .ec-glass {
+  backdrop-filter: none;
+  background: linear-gradient(130deg, #242636e3, #080a13eb);
+}
+.echo-start .ec-panel .ec-glass .ec-ripple {
+  opacity: 0;
+}
+.echo-start .ec-panel .ec-glass {
+  animation: none;
+}
+body:has(.intro-veil) .heart-loader {
+  display: none;
+}
+
+body .intro-veil .intro-caption {
+  white-space: nowrap;
+}
+body .intro-veil button:focus-visible {
+  outline: 1px solid #ad94ee;
+}
+
+
+@media (max-width: 700px) {
+
+  .echo-start .ec-layout .ec-copy h2 {
+    font-size: clamp(21px, 5.6vw, 32px);
+  }
+  .echo-start .ec-layout .ec-copy h1 {
+    font-size: 14vw;
+  }
+  .echo-start .ec-layout .ec-description {
+    font-size: 14px;
+  }
+  .echo-start .ec-layout .ec-visual {
+    order: 1;
+  }
+  .echo-start .ec-layout .ec-disclaimer {
+    order: 3;
+  }
+  .echo-start .ec-layout .ec-credit {
+    order: 4;
+  }
+}
+
+@media (max-width: 900px) {
+  .echo-start .pulse-field {
+    top: 26%;
+    height: 49%;
+    opacity: 0.58;
+    mask-image: linear-gradient(transparent, black 14%, black 84%, transparent);
+  }
+  body:has(.intro-veil) .echo-start .pulse-field {
+    top: 0;
+    height: 100%;
+    opacity: 1;
+  }
+  .echo-start .ec-layout .heart-dock .sim-tools {
+    bottom: 100%;
+    padding: 8px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .echo-start .heart-dock .sim-tools label {
+    grid-column: 1/-1;
+  }
+}
+@media (min-width: 901px) {
+  .echo-start .ec-layout .ec-panel:first-child .ec-glass {
+    animation: none;
+  }
+  .echo-start .ec-layout .ec-panel:first-child .ec-glass::before {
+    display: none;
+  }
+}
+body .intro-caption strong {
+  font-size: calc(8.2 * var(--u));
+}
+body .intro-veil .intro-caption p {
+  margin-top: 0.4vh;
+}
+
+.echo-start .ec-visual .ec-model:after {
+  content: "";
+  position: absolute;
+  inset: 4% 7%;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(ellipse closest-side, #925eff33, transparent);
+}
+body:has(.intro-veil) .echo-start .ec-visual .ec-model:after {
+  background: radial-gradient(ellipse 17% 45% at 44% 48%, #8b37ff34, transparent);
+}
+@media (min-width: 901px) {
+  .echo-start .ec-layout .ec-links {
+    gap: 1.65em;
+  }
+  .echo-start .ec-layout .ec-primary {
+    margin-top: calc(3.4 * var(--u));
+  }
+}
+
+@media (max-width: 500px) {
+  body .intro-veil .intro-caption p {
+    font-size: min(3.65vw, 15px);
+    letter-spacing: .43em;
+  }
+}

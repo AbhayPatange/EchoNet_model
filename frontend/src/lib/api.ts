@@ -1,3 +1,4 @@
+import { efBand } from "./lvef";
 export type ClinicalPresetId = "normal" | "borderline" | "reduced";
 
 export interface VolumePoint {
@@ -149,7 +150,7 @@ export const CLINICAL_PRESETS: Record<ClinicalPresetId, StudyResult> = {
     lvef: 58.0,
     confidenceInterval: [55.4, 60.6],
     category: "preserved",
-    categoryLabel: "Preserved LVEF (Normal >= 50%)",
+    categoryLabel: efBand(58.0).label,
     edv: 124.6,
     esv: 52.3,
     strokeVolume: 72.3,
@@ -202,7 +203,7 @@ export const CLINICAL_PRESETS: Record<ClinicalPresetId, StudyResult> = {
     lvef: 44.2,
     confidenceInterval: [41.5, 46.9],
     category: "mildly_reduced",
-    categoryLabel: "Mildly Reduced LVEF (HFmrEF 41% - 49%)",
+    categoryLabel: efBand(44.2).label,
     edv: 142.1,
     esv: 79.3,
     strokeVolume: 62.8,
@@ -255,7 +256,7 @@ export const CLINICAL_PRESETS: Record<ClinicalPresetId, StudyResult> = {
     lvef: 28.4,
     confidenceInterval: [25.7, 31.1],
     category: "reduced",
-    categoryLabel: "Severely Reduced LVEF (HFrEF < 40%)",
+    categoryLabel: efBand(28.4).label,
     edv: 182.5,
     esv: 130.7,
     strokeVolume: 51.8,
@@ -387,14 +388,7 @@ function mapBackendResponseToStudyResult(raw: any): StudyResult {
       Number(Math.min(85, ef + uncertainty).toFixed(1)),
     ],
     category,
-    categoryLabel: String(
-      raw.clinical_category ??
-        (category === "preserved"
-          ? "Preserved EF (Normal >= 50%)"
-          : category === "mildly_reduced"
-          ? "Mildly Reduced EF (HFmrEF 41% - 49%)"
-          : "Severely Reduced EF (HFrEF < 40%)")
-    ),
+    categoryLabel: efBand(ef).label,
     edv,
     esv,
     strokeVolume,

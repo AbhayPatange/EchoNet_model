@@ -89,9 +89,13 @@
     gap: 0.45em;
     white-space: nowrap;
     transition:
-      background-color 0.2s,
-      border-color 0.2s,
-      box-shadow 0.25s;
+      background-color var(--dur-hover, 200ms) var(--ease-hover, ease),
+      border-color var(--dur-hover, 200ms) var(--ease-hover, ease),
+      box-shadow var(--dur-ui, 260ms) var(--ease-hover, ease),
+      color var(--dur-hover, 200ms) var(--ease-hover, ease),
+      translate var(--dur-hover, 200ms) var(--ease-hover, ease),
+      scale var(--dur-press, 110ms) var(--ease-press, ease-out),
+      transform var(--dur-hover, 200ms) var(--ease-hover, ease);
   }
   & select {
     padding-right: 0.22em;
@@ -252,7 +256,26 @@
     stroke-width: 11;
   }
   & .cc-ring circle:last-child {
-    filter: drop-shadow(0 2px 3px #9e4ef474);
+    filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--ef-color) 38%, transparent));
+  }
+  & .cc-ef-status {
+    display: grid;
+    justify-items: start;
+    gap: .32em;
+    max-width: 40%;
+    color: var(--ef-color);
+    line-height: 1.12;
+  }
+  & .cc-ef-status strong {
+    font-size: 1.14em;
+    text-wrap: balance;
+  }
+  & .cc-ef-status small {
+    margin-top: .45em;
+    color: #ddd3f1;
+  }
+  & .cc-ef .cc-ring b {
+    color: var(--ef-color);
   }
   & .cc-ring span {
     text-align: center;
@@ -280,7 +303,15 @@
     height: 0.65em;
     top: 0.25em;
     border-radius: 5px;
-    background: linear-gradient(90deg, #8f74ef, #61e1eb, #5bf7c3, #e4b7ff);
+    background: linear-gradient(90deg, var(--ef-scale));
+  }
+  & .cc-scale span {
+    position: absolute;
+    transform: translateX(-50%);
+    font-variant-numeric: tabular-nums;
+  }
+  & .cc-scale span:last-child::after {
+    content: "%";
   }
   & .cc-scale i {
     position: absolute;
@@ -889,6 +920,44 @@
   }
   & .cc-dialog::backdrop {
     background: #05020cbf;
+    backdrop-filter: blur(6px);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    & .cc-dialog {
+      opacity: 0;
+      scale: 0.95;
+      translate: 0 8px;
+      transition:
+        opacity 200ms var(--ease-out-expo, cubic-bezier(0.22, 1, 0.36, 1)),
+        scale 220ms var(--ease-out-expo, cubic-bezier(0.22, 1, 0.36, 1)),
+        translate 220ms var(--ease-out-expo, cubic-bezier(0.22, 1, 0.36, 1)),
+        display 200ms allow-discrete,
+        overlay 200ms allow-discrete;
+    }
+    & .cc-dialog[open] {
+      opacity: 1;
+      scale: 1;
+      translate: 0 0;
+    }
+    @starting-style {
+      & .cc-dialog[open] {
+        opacity: 0;
+        scale: 0.95;
+        translate: 0 8px;
+      }
+    }
+    & .cc-dialog::backdrop {
+      opacity: 0;
+      transition: opacity 200ms ease, display 200ms allow-discrete, overlay 200ms allow-discrete;
+    }
+    & .cc-dialog[open]::backdrop {
+      opacity: 1;
+    }
+    @starting-style {
+      & .cc-dialog[open]::backdrop {
+        opacity: 0;
+      }
+    }
   }
   & .cc-dialog h2 {
     background: none;
@@ -1107,9 +1176,6 @@
     height: 100%;
     pointer-events: none;
   }
-  & .cc-scale:before {
-    background: linear-gradient(90deg, #31dcd6, #73f9ba, #f3e884, #ffa24e, #fa526a);
-  }
   & .cc-card em {
     color: inherit;
   }
@@ -1122,13 +1188,38 @@
   & .cc-refs strong {
     color: #91eed2;
   }
+  & .cc-modes button {
+    position: relative;
+    isolation: isolate;
+    font-weight: 400;
+  }
+  & .cc-mode-label {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+  }
+  & .cc-mode-pill {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    background: linear-gradient(160deg, #b970ff, #7824ce);
+    box-shadow: inset 0 1px #fff4, 0 0 0.7em #9f67fa42;
+  }
   & .cc-modes button[aria-pressed="true"],
   & .view-toggle button[aria-pressed="true"] {
-    background: linear-gradient(160deg, #b970ff, #7824ce) !important;
+    background: transparent !important;
     border-color: #edbdff;
   }
-  & .cc-modes button {
-    font-weight: 400;
+  & .view-toggle-pill {
+    background: linear-gradient(160deg, #b970ff, #7824ce);
+    border-radius: 0.35em;
+    box-shadow: inset 0 1px #fff4, 0 0 0.7em #9f67fa42;
+  }
+  & .view-toggle button[aria-pressed="true"] {
+    color: white;
   }
   & .cc-card h2 {
     font-size: 1.32em;

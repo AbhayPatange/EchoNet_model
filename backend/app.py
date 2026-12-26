@@ -1,19 +1,36 @@
 from pathlib import Path
 import tempfile
-from contextlib import contextmanager
+from contextlib import contextmanager, asynccontextmanager
+import asyncio
+import logging
 import shutil
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from inference import (process_echocardiogram, MODEL_PATH, DEVICE, NUM_FRAMES,
+from inference import (process_echocardiogram, warm_predictor, MODEL_PATH, DEVICE, NUM_FRAMES,
                        IMG_SIZE, load_media_frames, frame_to_base64_jpeg)
 
 BASE = Path(__file__).resolve().parent
 UPLOADS = BASE / "uploads"
 UPLOADS.mkdir(exist_ok=True)
 
-app = FastAPI(title="EchoCard-AI Clinical PACS Diagnostic Intelligence Platform")
+@asynccontextmanager
+async def lifespan(app):
+    # Keep health checks and video previews available during first-use CUDA setup.
+    async def prepare():
+        try:
+            await asyncio.to_thread(warm_predictor)
+        except Exception:
+            logging.getLogger("uvicorn.error").exception("Predictor warmup failed")
+    task = asyncio.create_task(prepare())
+    try:
+        yield
+    finally:
+        await task
+
+
+app = FastAPI(title="EchoCard-AI Clinical PACS Diagnostic Intelligence Platform", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -132,6 +149,6 @@ def list_sample_videos():
 
 @app.post("/api/predict_sample")
 def predict_sample(filename: str):
-    result = process_echocardiogram(str(sample_path(filename)), original_filename=filename)
+    result = process_echocardiogram(str(sample_path(filename)), original_filename=filename, dataset=True)
     result["filename"] = filename
     return result

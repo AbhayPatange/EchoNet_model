@@ -1,3 +1,4 @@
+import { efBand } from "../lib/lvef";
 import React, { useState } from "react";
 import { GlassCard } from "./ui/GlassCard";
 import {
@@ -64,30 +65,8 @@ export const ResultsDashboard: React.FC<ResultsDashboardProps> = ({
   }
 
   // Category specific colors and labels
-  const getCategoryTheme = (category: StudyResult["category"]) => {
-    switch (category) {
-      case "preserved":
-        return {
-          color: "#3DDC97",
-          bgAlpha: "rgba(61,220,151,0.1)",
-          border: "rgba(61,220,151,0.3)"
-        };
-      case "mildly_reduced":
-        return {
-          color: "#E8B84A",
-          bgAlpha: "rgba(232,184,74,0.1)",
-          border: "rgba(232,184,74,0.3)"
-        };
-      case "reduced":
-        return {
-          color: "#FF4D6D",
-          bgAlpha: "rgba(255,77,109,0.1)",
-          border: "rgba(255,77,109,0.3)"
-        };
-    }
-  };
-
-  const theme = getCategoryTheme(result.category);
+  const { color } = efBand(result.lvef);
+  const theme = { color, bgAlpha: color+"18", border: color+"52" };
 
   // Export JSON mask data
   const handleExportJson = () => {

@@ -1,0 +1,502 @@
+section.inference-room.processing-view.flow-lab {
+  font-family: "Outfit Variable", sans-serif;
+  background: radial-gradient(ellipse at 55% 45%, #12112b99, transparent 65%), #05060d;
+  padding: 0;
+  overflow: auto;
+  display: block;
+}
+.flow-lab .process-wrap {
+  width: 94%;
+  max-width: 1900px;
+  padding: 0;
+  height: 100%;
+  min-height: 540px;
+  position: relative;
+  display: grid;
+  grid-template-rows: 69.5% auto;
+  gap: 2%;
+  align-content: center;
+  font-size: clamp(13px, min(1.28vw, 2.26vh), 24px);
+}
+.processing-view.flow-lab .process-wrap > h1,
+.flow-lab .process-wrap > p {
+  position: absolute;
+  left: 1%;
+  z-index: 1;
+  padding: 0;
+  margin: 0;
+}
+.processing-view.flow-lab .process-wrap > h1 {
+  font-size: 2.29em;
+  top: 3.7%;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.flow-lab .process-wrap > p {
+  color: #c0c1d6;
+  font-size: 1.05em;
+  top: 10.5%;
+  max-width: 47%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.inference-art {
+  position: relative;
+  isolation: isolate;
+  perspective: 1200px;
+  --orbit: 0deg;
+  background:
+    radial-gradient(ellipse 20% 42% at 88% 50%, #6435d835, transparent),
+    radial-gradient(ellipse 35% 38% at 54% 53%, #41279422, transparent);
+}
+.scene-floor {
+  position: absolute;
+  bottom: 6%;
+  left: 0;
+  right: 0;
+  height: 24%;
+  background:
+    radial-gradient(ellipse 12% 9% at 88% 35%, #676bffac, transparent),
+    radial-gradient(ellipse 5% 28% at 88% 37%, #4045d56b, transparent),
+    radial-gradient(ellipse 60% 18% at 55% 24%, #6c69ee26, transparent),
+    linear-gradient(transparent 21%, #525fb220 25%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 15%, black 94%, transparent);
+}
+.neural-glass {
+  position: absolute;
+  width: 100%;
+  height: 89%;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  transform: rotateY(var(--orbit));
+  transition: transform 0.8s ease-out;
+}
+.network-signals {
+  position: absolute;
+  left: 20.416667%;
+  top: 37.5%;
+  width: 66.458333%;
+  height: 27.5%;
+  filter: drop-shadow(0 0 1.5px #995aff);
+}
+.neural-glass > svg,
+.neural-glass > .network-layers {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.neural-glass .network-layers {
+  transform: translateZ(0);
+}
+.output-cloud {
+  position: absolute;
+  right: -2%;
+  width: 27%;
+  height: 86%;
+  top: -2%;
+  filter: drop-shadow(0 0 9px #7856ff99) drop-shadow(0 0 26px #453ad864);
+}
+.input-stack {
+  position: absolute;
+  width: 28%;
+  height: 60%;
+  left: 0;
+  top: 17%;
+  perspective: 860px;
+  transform-style: preserve-3d;
+  transform: rotateY(calc(-1 * var(--orbit)));
+  transition: transform 0.85s ease-out;
+}
+.input-stack > div {
+  position: absolute;
+  left: calc(-9% + var(--card-index) * 12.1%);
+  top: 4%;
+  width: 66%;
+  height: 88%;
+  background: #03040a;
+  border: 1px solid #c1bbf0;
+  box-shadow:
+    inset 0 0 21px #af9cff38,
+    0 0 14px #09051a;
+  border-radius: 7%;
+  transform: rotateY(39deg) scale(calc(0.57 + var(--card-index) * 0.11));
+  opacity: calc(0.32 + var(--card-index) * 0.17);
+  overflow: hidden;
+  -webkit-box-reflect: below 5px linear-gradient(transparent 80%, #fff1);
+}
+.input-stack img {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  mix-blend-mode: screen;
+}
+.input-stack > div:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(140deg, #cbc7ff20, transparent 28%);
+  box-shadow: inset 0 1px 2px #e0d4ff66;
+  border-radius: inherit;
+}
+.flow-labels {
+  position: absolute;
+  left: 2%;
+  right: 1%;
+  bottom: 5%;
+  display: grid;
+  grid-template-columns: 25% 1fr 15% 1fr 25%;
+  align-items: center;
+  text-align: center;
+  font-size: 1.15em;
+}
+.flow-labels i {
+  border-top: 1px solid #5e618e77;
+}
+.flow-lab .process-progress {
+  align-self: start;
+  background: linear-gradient(110deg, #10111d, #0b0c16);
+  padding: 1em 1.4em 1.45em;
+  border: 1px solid #434459;
+  border-radius: 1em;
+}
+.flow-lab .process-progress h2 {
+  font-size: 1.75em;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+}
+.flow-lab .process-progress strong {
+  margin-left: auto;
+  color: white;
+  font-size: 1.12em;
+  font-weight: 400;
+}
+.flow-lab .process-progress button {
+  background: linear-gradient(110deg, #27293c, #141722);
+  font-size: 1em;
+  padding: 0.45em 1.1em;
+  border: 1px solid #9799ad;
+  border-radius: 0.6em;
+  margin-left: 1em;
+}
+.flow-lab .completion-track {
+  display: block;
+  height: 0.57em;
+  margin: 1.1em 0 1.45em;
+  overflow: hidden;
+  border-radius: 1em;
+  background: #2c3049;
+}
+.flow-lab .completion-track i {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  display: block;
+  transform-origin: left;
+  background: linear-gradient(90deg, #cd9aff, #a478ff 72%, #c9a3ff);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flow-lab .completion-track[aria-valuenow="100"] i {
+    transition: transform 0.38s cubic-bezier(0.2, 0.75, 0.3, 1);
+  }
+}
+.flow-lab .process-progress .flow-steps {
+  display: flex;
+  gap: 1em;
+  flex-wrap: nowrap;
+  padding: 0 4%;
+  font-size: 1em;
+}
+.flow-steps span {
+  white-space: nowrap;
+  flex: 1;
+  gap: 0.9em;
+}
+.flow-steps span:last-child {
+  flex: 0;
+}
+.flow-steps span:not(:last-child):after {
+  content: "";
+  height: 1px;
+  background: #62667e;
+  flex: 1;
+  margin-inline: 1.5em 0.5em;
+}
+.flow-lab .flow-steps span svg,
+.flow-lab .flow-steps span i {
+  width: 1.36em;
+  height: 1.36em;
+  flex: none;
+}
+.flow-lab .flow-steps span svg {
+  padding: 0.22em;
+  background: #61f0c5;
+  border-radius: 50%;
+  color: #0e2726;
+  stroke-width: 3;
+}
+.flow-lab .flow-steps .running {
+  color: white;
+  font-weight: 600;
+}
+.flow-lab .flow-steps .running i {
+  border: 2px solid #c29aff;
+  box-shadow:
+    inset 0 0 0 0.24em #0c0b14,
+    0 0 8px #ae6cff44;
+}
+.flow-lab .process-progress .request-details[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .node-group {
+    animation: flow-fire 1.65s ease-in-out infinite;
+  }
+  .flow-lab .running i {
+    animation: flow-fire 1.2s infinite;
+  }
+  .input-stack > div {
+    animation: fan-in 0.85s cubic-bezier(0.2, 0.82, 0.24, 1) backwards;
+    animation-delay: calc(0.04s * var(--card-index));
+  }
+  .output-cloud {
+    animation: cloud-in 0.85s cubic-bezier(0.18, 0.69, 0.22, 1) backwards;
+  }
+}
+@keyframes flow-fire {
+  0%,
+  100% {
+    opacity: 0.54;
+  }
+  36% {
+    opacity: 1;
+  }
+}
+@keyframes fan-in {
+  from {
+    translate: -24px 0;
+    opacity: 0;
+  }
+}
+@keyframes cloud-in {
+  from {
+    translate: 20px 0;
+    opacity: 0;
+    scale: 0.78;
+  }
+}
+@media (max-width: 900px) {
+  .flow-lab .process-wrap {
+    min-height: 480px;
+    grid-template-rows: auto auto;
+    gap: 4vw;
+    align-content: start;
+    padding-top: 110px;
+  }
+  .flow-lab .process-wrap > p {
+    top: 70px;
+    max-width: 96%;
+  }
+  .inference-art {
+    height: 38vw;
+  }
+  .output-cloud {
+    width: 30%;
+    right: -3%;
+  }
+  .flow-labels {
+    bottom: 0;
+    font-size: clamp(9px, 1.9vw, 15px);
+    grid-template-columns: 24% 1fr 18% 1fr 29%;
+  }
+  .flow-lab .process-progress h2 {
+    font-size: 1.4em;
+    width: 100%;
+  }
+  .flow-lab .process-progress strong {
+    margin-left: 0;
+  }
+  .flow-lab .process-progress button {
+    margin: 0;
+  }
+  .flow-lab .process-progress .flow-steps {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 0;
+    font-size: 12px;
+  }
+  .flow-steps span:not(:last-child):after {
+    display: none;
+  }
+}
+
+.flow-lab .process-wrap {
+  align-content: start;
+  grid-template-rows: 66% auto;
+  gap: 5.6%;
+}
+.flow-lab .inference-art {
+  top: 5%;
+}
+.flow-lab .output-cloud {
+  height: 86%;
+  top: -2%;
+  right: -1%;
+  width: 26%;
+}
+.flow-lab .output-cloud img {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  filter: grayscale(1) sepia(1) saturate(6) hue-rotate(215deg);
+}
+.flow-lab .input-stack {
+  top: 22%;
+  height: 55%;
+  width: 25%;
+  left: 1%;
+}
+.flow-lab .input-stack > div {
+  width: 61%;
+  left: calc(-8% + var(--card-index) * 13.2%);
+}
+.flow-lab .scene-floor {
+  bottom: 5%;
+}
+.flow-lab .flow-labels {
+  bottom: 0;
+}
+.flow-lab .neural-glass {
+  top: 3%;
+  width: 97%;
+  left: 2%;
+}
+.flow-lab .process-progress {
+  padding-top: 1.2em;
+  padding-bottom: 1.5em;
+}
+
+@media (max-width: 900px) {
+  .flow-lab .process-wrap {
+    grid-template-rows: auto auto;
+    gap: 7vw;
+  }
+  .flow-lab .process-wrap > h1 {
+    top: 24px;
+  }
+  .flow-lab .output-cloud {
+    width: 30%;
+    right: -3%;
+  }
+  .flow-lab .flow-labels {
+    bottom: -5%;
+  }
+}
+
+@media (min-width: 901px) {
+  .flow-lab .process-wrap {
+    gap: 4.5%;
+  }
+  .flow-lab .flow-labels {
+    bottom: 1.8%;
+  }
+  .flow-lab .output-cloud {
+    height: 96%;
+    top: 3.8%;
+    width: 27%;
+    right: -2%;
+  }
+  .flow-lab .process-progress:has(.request-details:not([hidden])) {
+    padding-block: 0.72em;
+  }
+  .flow-lab .process-progress .request-details:not([hidden]) {
+    padding-top: 0.54em;
+    margin-top: 0.75em;
+  }
+  .flow-lab .process-progress:has(.request-details:not([hidden])) .completion-track {
+    margin-block: 0.65em;
+  }
+  .flow-lab .input-stack {
+    height: 52%;
+    top: 25%;
+  }
+  .flow-lab .input-stack > div {
+    opacity: calc(0.55 + var(--card-index) * 0.1125);
+  }
+  .flow-lab .scene-floor {
+    background:
+      radial-gradient(ellipse 13% 9% at 88% 45%, #6b78ffc4, transparent),
+      radial-gradient(ellipse 7% 45% at 88% 48%, #4349dc88, transparent),
+      radial-gradient(ellipse 60% 19% at 57% 33%, #7858d829, transparent),
+      linear-gradient(transparent 28%, #5d5dd324 34%, transparent);
+  }
+  .flow-lab .input-stack > div:after {
+    background:
+      linear-gradient(140deg, #a29cff23, transparent 30%),
+      repeating-linear-gradient(180deg, #dcdfff99 0 1px, transparent 1px 8%) right 5% center / 3.8% 92%
+        no-repeat;
+  }
+}
+
+/* Prepare only the incoming clinical report, underneath the opaque stage
+   cover. Keep its actual entrance keyframes paused until navigation. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .workflow-stage > [data-panel="dashboard"][data-preparing] {
+    visibility: visible;
+    z-index: -3;
+    pointer-events: none;
+  }
+  .workflow-stage > [data-panel="dashboard"][data-preparing] :is(.lab-body, .cc-matrix > section) {
+    /* A paused zero-opacity layer is culled, deferring first paint until the slide. */
+    opacity: 1 !important;
+  }
+  .workflow-stage > [data-panel="dashboard"][data-preparing] .lab-body {
+    transform: none !important;
+  }
+
+  /* Only the wide layout has fixed grid tracks. Keep their layout work local
+     while preparing the cards and throughout the first entrance. */
+  @media (min-width: 1121px) {
+    .workflow-stage > [data-panel="dashboard"]:is([data-preparing], [data-report-arrival][data-sliding]) .cc-card {
+      contain: strict;
+    }
+  }
+  .workflow-stage > [data-panel="dashboard"]:is([data-preparing], [data-report-arrival][data-sliding]),
+  .workflow-stage > [data-panel="dashboard"]:is([data-preparing], [data-report-arrival][data-sliding]) .cc-card {
+    will-change: transform;
+  }
+}
+/* Keep the pre-rendered inference tiles behind the solid page background.
+   No opacity tricks or compositing over the visible study. */
+.workflow-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #050507;
+  z-index: -2;
+  pointer-events: none;
+}
+.workflow-stage .inference-host[aria-hidden="true"]:not([data-sliding]) {
+  z-index: -3;
+  will-change: transform;
+  pointer-events: none;
+  overflow: hidden;
+}
+.workflow-stage .inference-host[aria-hidden="true"]:not([data-sliding]) * {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flow-lab .completion-track i {
+    transition: transform 90ms linear;
+  }
+}
+
+.inference-host .neural-glass,
+.inference-host .output-cloud,
+.inference-host .input-stack,
+.inference-host .inference-room {
+  will-change: transform;
+}

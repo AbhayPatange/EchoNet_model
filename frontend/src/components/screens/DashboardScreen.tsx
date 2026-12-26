@@ -1,3 +1,5 @@
+import { efBand, efScale, efGuide } from "../../lib/lvef";
+import { lvFrame } from "./lvGeometry";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
@@ -78,12 +80,6 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const totalFrames = result.volumeCurve.length || 32;
   const activePoint = result.volumeCurve[activeFrameIdx] || result.volumeCurve[0];
 
-  const volSpan = Math.max(1, result.edv - result.esv);
-  const expansionFactor = Math.max(
-    0,
-    Math.min(1, ((activePoint?.volumeMl ?? result.edv) - result.esv) / volSpan)
-  );
-
   useEffect(() => {
     if (!isCinePlaying || showResetConfirm || showHistoryDrawer) return;
     const interval = setInterval(() => {
@@ -139,30 +135,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     return () => window.removeEventListener("keydown", handleKey);
   }, [active, showHistoryDrawer, showResetConfirm, totalFrames,speed]);
 
-  const getCategoryTheme = (category: StudyResult["category"]) => {
-    switch (category) {
-      case "preserved":
-        return {
-          color: "#3DDC97",
-          bgAlpha: "rgba(61,220,151,0.1)",
-          border: "rgba(61,220,151,0.3)",
-        };
-      case "mildly_reduced":
-        return {
-          color: "#E8B84A",
-          bgAlpha: "rgba(232,184,74,0.1)",
-          border: "rgba(232,184,74,0.3)",
-        };
-      case "reduced":
-        return {
-          color: "#FF4D6D",
-          bgAlpha: "rgba(255,77,109,0.1)",
-          border: "rgba(255,77,109,0.3)",
-        };
-    }
-  };
-
-  const theme = getCategoryTheme(result.category);
+  const band = efBand(result.lvef);
+  const theme = {color: band.color, bgAlpha: band.color+"18", border: band.color+"52"};
 
   const liveFrameSrc =
     result.cineloopFrames && result.cineloopFrames[activeFrameIdx]
@@ -240,9 +214,11 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     doc.setTextColor(20, 25, 40);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(18);
+    doc.setTextColor(band.ink);
     doc.text(`Predicted LVEF: ${result.lvef.toFixed(1)}%`, 14, 42);
     doc.setFontSize(11);
-    doc.text(`Stratification: ${result.categoryLabel}`, 14, 50);
+    doc.text(`Stratification: ${band.label}`, 14, 50);
+    doc.setTextColor(0);
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(10);
@@ -323,7 +299,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                     color: theme.color,
                   }}
                 >
-                  {result.categoryLabel}
+                  {band.label}
                 </span>
                 <span
                   className={`rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase ${
@@ -400,9 +376,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                 Left Ventricular Ejection Fraction (LVEF)
               </span>
 
-              <div className="ef-scale" aria-label="LVEF range">
+              <div className="ef-scale" title={efGuide} style={{ "--ef-scale": efScale } as React.CSSProperties} aria-label={efGuide}>
                 <i style={{left:Math.min(100,Math.max(0,result.lvef))+"%"}}/>
-                <span>≤40%</span><span>41–49%</span><span>≥50%</span>
+                <span>0%</span><span>{band.label} · {band.range}</span><span>100%</span>
               </div>
               <div className="relative mx-auto my-3 flex size-40 items-center justify-center">
                 <svg className="size-full -rotate-90 transform" viewBox="0 0 120 120">
@@ -432,14 +408,14 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                 </svg>
 
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="font-mono text-[38px] font-medium text-[#F5F5F7] tracking-tight tabular-nums">
+                  <span className="font-mono text-[38px] font-medium text-[#F5F5F7] tracking-tight tabular-nums" style={{color:efBand(result.lvef).color}}>
                     {result.lvef.toFixed(1)}%
                   </span>
                   <span className="font-mono text-[10px] text-[#A1A1B0] tabular-nums">
                     Est. {result.confidenceInterval[0]}–{result.confidenceInterval[1]}%
                   </span>
                   {result.actualEf != null && (
-                    <span className="font-mono text-[9px] text-[#3DDC97] mt-0.5">
+                    <span className="font-mono text-[9px] text-[#3DDC97] mt-0.5" style={{color:efBand(result.actualEf).color}}>
                       Ref. {result.actualEf}%
                     </span>
                   )}
@@ -455,7 +431,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                 }}
               >
                 <Heart className="size-3 fill-current" />
-                <span>{result.categoryLabel}</span>
+                <span>{band.label}</span>
               </div>
             </div>
 
@@ -562,11 +538,11 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                   </div>
                   <EchoCanvasViewer
                     frameSrc={liveFrameSrc}
-                    heatmapSrc={result.gradcamHeatmapImg}
+                    contour={lvFrame(result.lvContours, activeFrameIdx)}
+                    heatmapSrc={result.attentionFrames?.[activeFrameIdx]}
                     showMask={showMask}
                     showHeatmap={showHeatmap}
                     heatmapIntensity={heatmapIntensity}
-                    expansionFactor={expansionFactor}
                     contourColor="#7FD6FF"
                     badgeText={result.cineloopFrames ? "CUDA PIXELS" : "SYNTHETIC"}
                     phaseLabel={activePoint?.phase || "cycle"}
@@ -580,11 +556,11 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                   </div>
                   <EchoCanvasViewer
                     frameSrc={edFrameSrc}
-                    heatmapSrc={result.gradcamHeatmapImg}
+                    contour={lvFrame(result.lvContours, extremeFrame(true))}
+                    heatmapSrc={result.attentionFrames?.[extremeFrame(true)]}
                     showMask={showMask}
                     showHeatmap={showHeatmap}
                     heatmapIntensity={heatmapIntensity}
-                    expansionFactor={1.0}
                     contourColor="#3DDC97"
                     badgeText="MAX FILL"
                     phaseLabel="ED"
@@ -598,11 +574,11 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                   </div>
                   <EchoCanvasViewer
                     frameSrc={esFrameSrc}
-                    heatmapSrc={result.gradcamHeatmapImg}
+                    contour={lvFrame(result.lvContours, extremeFrame(false))}
+                    heatmapSrc={result.attentionFrames?.[extremeFrame(false)]}
                     showMask={showMask}
                     showHeatmap={showHeatmap}
                     heatmapIntensity={heatmapIntensity}
-                    expansionFactor={0.0}
                     contourColor="#FF4D6D"
                     badgeText="SYSTOLE"
                     phaseLabel="ES"
@@ -833,12 +809,12 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               <div className="space-y-1 font-mono text-[11px] text-[#A1A1B0]">
                 <div className="flex justify-between">
                   <span>R3D-18 Kinetics:</span>
-                  <span className="text-[#F5F5F7]">{result.lvef}%</span>
+                  <span className="text-[#F5F5F7]" style={{color:efBand(result.lvef).color}}>{result.lvef}%</span>
                 </div>
                 {result.nnunetEf && (
                   <div className="flex justify-between">
                     <span>nnU-Net Simpson:</span>
-                    <span className="text-[#7FD6FF]">{result.nnunetEf}%</span>
+                    <span className="text-[#7FD6FF]" style={{color:efBand(result.nnunetEf).color}}>{result.nnunetEf}%</span>
                   </div>
                 )}
                 <div className="flex justify-between">
@@ -861,7 +837,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                       className="flex items-center justify-between font-mono text-[10px] text-[#A1A1B0]"
                     >
                       <span className="truncate max-w-[115px]">{sc.caseId}</span>
-                      <span className="text-[#7FD6FF]">
+                      <span className="text-[#7FD6FF]" style={{color:efBand(sc.actualEf).color}}>
                         {sc.actualEf}% ({sc.similarityScore})
                       </span>
                     </div>
@@ -928,7 +904,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                   <div className="grid grid-cols-3 gap-2 font-mono text-center">
                     <div className="rounded-xl bg-[#050507]/70 p-2.5">
                       <span className="text-[9px] text-[#A1A1B0] block">CURRENT</span>
-                      <span className="text-[18px] font-medium text-[#F5F5F7]">
+                      <span className="text-[18px] font-medium text-[#F5F5F7]" style={{color:efBand(result.lvef).color}}>
                         {result.lvef.toFixed(1)}%
                       </span>
                       <span className="text-[9px] text-[#7FD6FF] block truncate">
@@ -952,7 +928,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
                     <div className="rounded-xl bg-[#050507]/70 p-2.5">
                       <span className="text-[9px] text-[#A1A1B0] block">PRIOR</span>
-                      <span className="text-[18px] font-medium text-[#F5F5F7]">
+                      <span className="text-[18px] font-medium text-[#F5F5F7]" style={{color:efBand(comparedStudy.lvef).color}}>
                         {comparedStudy.lvef.toFixed(1)}%
                       </span>
                       <span className="text-[9px] text-[#A1A1B0] block truncate">
@@ -998,7 +974,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                           <span className="font-mono text-[12px] font-medium text-[#F5F5F7]">
                             {item.patientHash}
                           </span>
-                          <span className="font-mono text-[14px] font-medium text-[#3DDC97]">
+                          <span className="font-mono text-[14px] font-medium text-[#3DDC97]" style={{color:efBand(item.lvef).color}}>
                             {item.lvef.toFixed(1)}% LVEF
                           </span>
                         </div>

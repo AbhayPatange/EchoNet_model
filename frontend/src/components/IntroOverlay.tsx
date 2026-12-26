@@ -1,98 +1,180 @@
-import React, { useCallback, useLayoutEffect, useRef } from "react";
-import gsap from "gsap";
-import { FastForward } from "lucide-react";
+import React, { useLayoutEffect, useRef } from "react";
+import { ArrowRight } from "lucide-react";
 import { useReducedMotion } from "../hooks/useReducedMotion";
-import { Action } from "./screens/Action";
+import "./intro.css";
 
 interface IntroOverlayProps {
   onComplete: () => void;
   onProgressUpdate: (progress: number) => void;
-  forceShow?: boolean;
 }
 
-export const IntroOverlay: React.FC<IntroOverlayProps> = ({
-  onComplete, onProgressUpdate, forceShow,
-}) => {
+export const IntroOverlay: React.FC<IntroOverlayProps> = ({ onComplete, onProgressUpdate }) => {
   const reduced = useReducedMotion();
-  const steps=useRef<HTMLDivElement>(null);
-  const finished = useRef(false);
-  const finish = useCallback(() => {
-    if (finished.current) return;
-    finished.current = true;
-    sessionStorage.setItem("echonet_intro_seen", "true");
-    onProgressUpdate(1);
-    onComplete();
-  }, [onComplete, onProgressUpdate]);
-
+  const veil = useRef<HTMLDivElement>(null);
+  const skip = useRef<() => void>(() => {});
   useLayoutEffect(() => {
-    finished.current = false;
-    if (reduced || (!forceShow && sessionStorage.getItem("echonet_intro_seen"))) {
-      finish();
-      return;
-    }
-    // Replay from the command palette can arrive during the previous screen's exit.
-    let frame = 0;
-    let ctx: gsap.Context | undefined;
-    let counts: HTMLElement[] = [];
-    const start = () => {
-      const root = document.querySelector<HTMLElement>(".echo-start");
-      if (!root) { frame = requestAnimationFrame(start); return; }
-      counts = Array.from(root.querySelectorAll<HTMLElement>("[data-count]"));
-      ctx = gsap.context(() => {
-        const tl = gsap.timeline({ defaults: { ease: "power3.out" }, onComplete: finish, onUpdate:()=>{
-          const stage=Math.min(4,Math.floor(tl.progress()*5));
-          Array.from(steps.current?.children??[]).forEach((el,i)=>el.toggleAttribute("data-active",i===stage));
-        }});
-        tl.from(".ec-atmosphere canvas", { opacity: 0, duration: 1.2 }, 0)
-          .from(".ec-light", { opacity: 0, duration: 1.7 }, 0.2)
-          .from(".ec-depth", { opacity: .18, scale: 0.82, y: 20, duration: 1.15 }, 0)
-          .from(".ec-kicker", { autoAlpha: 0, x: -14, duration: 0.6 }, 1.1)
-          .from("h1 span", { autoAlpha: 0, y: 25, rotationX: -40, stagger: 0.065, duration: 0.75 }, 1.25)
-          .from("h2 span", { autoAlpha: 0, y: 10, stagger: 0.055, duration: 0.5 }, 1.95)
-          .from(".ec-description", { autoAlpha: 0, duration: 0.4 }, 2.3)
-          .from(".ec-description span", { autoAlpha: 0, y: 6, stagger: 0.029, duration: 0.4 }, 2.35)
-          .from(".ec-metrics > div", { autoAlpha: 0, y: 16, stagger: 0.12, duration: 0.65 }, 3.18)
-          .from(".heart-dock",{autoAlpha:0,y:12,duration:.55},4.8)
-          .from(".ec-panel", { autoAlpha: 0, x: 18, stagger: 0.18, duration: 0.6 }, 4.05)
-          .from(".ec-track span", { scaleX: 0, duration: 1.1 }, 4.36)
-          .from(".ec-normal", { autoAlpha: 0, duration: 0.24 }, 5.52)
-          .from(".ec-primary, .ec-links", { autoAlpha: 0, y: 14, stagger: 0.18, duration: 0.6 }, 5)
-          .from(".ec-disclaimer span", { autoAlpha: 0, y: 5, duration: 0.4, stagger: 0.03 }, 5.32);
-        counts.forEach((el, i) => {
-          const value = i===0?58:Number(el.dataset.count);
-          const counter = { n: 0 };
-          el.textContent = "0";
-          tl.to(counter, { n: value, duration: 1.18, onUpdate: () => {
-            el.textContent = counter.n.toFixed(Number.isInteger(value) ? 0 : 1);
-          } }, 4.16 + i * 0.18);
-        });
-      }, root);
+    const overlay = veil.current!;
+    delete overlay.dataset.live;
+    delete overlay.dataset.exit;
+    const model = document.querySelector<HTMLElement>(".ec-model");
+    const screen = model?.closest<HTMLElement>(".echo-start");
+    const animations: Animation[] = [];
+    const caption = overlay.querySelector<HTMLElement>(".intro-caption")!;
+    const opening = document.querySelector<HTMLVideoElement>("#opening-heart");
+    // Let the browser dispatch the model and scene requests before video decode.
+    if (opening && !reduced) void opening.play().catch(() => {});
+    const releaseOpening = () => {
+      opening?.pause();
+      opening?.remove();
     };
+    const groups = [
+      ".echo-header",
+      ".ec-copy",
+      ".ec-actions",
+      ".ec-panels",
+      ".heart-dock,.ec-disclaimer,.ec-credit",
+    ];
+    const underneath = document.querySelectorAll<HTMLElement>(groups.join(","));
+    underneath.forEach(el => { el.inert = true; });
+    let done = false;
+    let live = false;
+    let exitTimer = 0;
+    const complete = () => {
+      if (done) return;
+      done = true;
+      releaseOpening();
+      onProgressUpdate(1);
+      onComplete();
+    };
+    skip.current = () => exit();
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") finish();
+      if (e.key === "Escape" || e.key === "Enter") {
+        e.preventDefault();
+        exit();
+      }
     };
-    start();
+    // Keep the canvas at its final layout dimensions throughout the intro.
+    // Only the compositor transform changes, so WebGL never needs to resize.
+    const center = () => {
+      if (!model || overlay.hasAttribute("data-exit")) return;
+      model.style.transform = "none";
+      const rect = model.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const bottom = caption.offsetTop;
+      // Use the same projected size for the opening frames and the WebGL
+      // camera, including the portrait fit applied by ParticleHeart.
+      const size = Math.min(bottom * .91, innerWidth * .94);
+      const scale = size / Math.min(rect.height, rect.width * 1.27);
+      const x = innerWidth / 2 - rect.x - rect.width / 2;
+      const y = bottom * .52 - rect.y - rect.height / 2;
+      model.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
+    };
+    if (screen) screen.scrollTop = 0;
+    center();
+    const resize = new ResizeObserver(center);
+    if (model) resize.observe(model);
+    window.addEventListener("resize", center);
     window.addEventListener("keydown", key);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("keydown", key);
-      ctx?.revert();
-      counts.forEach(el => { el.textContent = el.dataset.count!; });
+    const exit = () => {
+      if (done || reduced) return complete();
+      if (overlay.hasAttribute("data-exit")) return;
+      observer.disconnect();
+      clearTimeout(timeout);
+      clearTimeout(exitTimer);
+      resize.disconnect();
+      overlay.dataset.exit = "";
+      if (live && model) {
+        animations.push(
+          model.animate([{ transform: model.style.transform }, { transform: "none" }], {
+            duration: 960,
+            easing: "cubic-bezier(.42,0,.16,1)",
+            fill: "both",
+          }),
+        );
+      } else if (model) {
+        model.style.removeProperty("transform");
+      }
+      animations.push(overlay.animate([{ opacity: 1 }, { opacity: 0 }], { duration: live ? 360 : 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" }));
+      groups.forEach((selector, i) =>
+        document.querySelectorAll(selector).forEach((el) => {
+          animations.push(
+            el.animate(
+              [
+                { opacity: 0, translate: i ? "0 12px" : "0 0" },
+                { opacity: 1, translate: "0 0" },
+              ],
+              { duration: live ? 520 : 320, delay: live ? 200 + i * 55 : i * 35, easing: "cubic-bezier(.22,.78,.22,1)", fill: "both" },
+            ),
+          );
+        }),
+      );
+      // Let the browser finish the actual slide, even after a slow frame.
+      void Promise.allSettled(animations.map(a => a.finished)).then(complete);
     };
-  }, [finish, forceShow, reduced]);
-
-  return <div className="intro-veil" onPointerDown={e=>{
-    const ring=document.createElement("span");
-    ring.className="intro-wave";
-    ring.style.left=e.clientX+"px";ring.style.top=e.clientY+"px";
-    e.currentTarget.append(ring);
-    ring.animate([{transform:"scale(.05)",opacity:1},{transform:"scale(1)",opacity:0}],680).onfinish=()=>ring.remove();
-  }}>
-    <div className="intro-steps" ref={steps}>
-      {["Singularity","Dispersal","Attention","Vessel mesh","Systole"].map((name,i)=><span key={name}>0{i+1} {name}</span>)}
+    const start = () => {
+      if (done || live) return;
+      const ready = model?.querySelector<HTMLElement>("[data-ready]");
+      if (!ready) return;
+      center();
+      live = true;
+      observer.disconnect();
+      clearTimeout(timeout);
+      if (opening) overlay.dataset.opening = "";
+      overlay.dataset.live = "";
+      opening?.addEventListener("transitionend", releaseOpening, { once: true });
+      const duration = ready.dataset.ready === "fallback" ? 750 : 2050;
+      const track = overlay.querySelector("b");
+      if (track && !reduced)
+        animations.push(
+          track.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], {
+            duration,
+            easing: "cubic-bezier(.32,.08,.35,1)",
+            fill: "both",
+          }),
+        );
+      exitTimer = window.setTimeout(exit, reduced ? 0 : duration);
+    };
+    const observer = new MutationObserver(start);
+    if (model)
+      observer.observe(model, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["data-ready"],
+        childList: true,
+      });
+    const timeout = window.setTimeout(() => {
+      if (reduced) complete();
+      else { observer.disconnect(); exit(); }
+    }, reduced ? 650 : 4400);
+    start();
+    return () => {
+      done = true;
+      clearTimeout(timeout);
+      clearTimeout(exitTimer);
+      observer.disconnect();
+      resize.disconnect();
+      opening?.removeEventListener("transitionend", releaseOpening);
+      window.removeEventListener("resize", center);
+      window.removeEventListener("keydown", key);
+      animations.forEach((animation) => animation.cancel());
+      underneath.forEach(el => { el.inert = false; });
+      model?.style.removeProperty("transform");
+    };
+  }, [onComplete, onProgressUpdate, reduced]);
+  return (
+    <div ref={veil} className="intro-veil" role="dialog" aria-label="EchoNet intro" aria-modal="true">
+      <div className="intro-caption">
+        <strong>
+          EchoNet-<em>AI</em>
+        </strong>
+        <p>CARDIAC IMAGING RESEARCH</p>
+        <div className="intro-track">
+          <b />
+        </div>
+      </div>
+      <button autoFocus onClick={() => skip.current()}>
+        Skip intro <ArrowRight size={15} />
+      </button>
     </div>
-    <div className="ec-skip">
-    <Action run={finish}>Skip Intro <FastForward /></Action>
-    </div>
-  </div>;
+  );
 };

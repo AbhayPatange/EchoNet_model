@@ -1,9 +1,11 @@
+import {Research} from "../screens/Research";
 import { notify } from "../Feedback";
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X, Video, Cpu, Scan, Activity, CheckCircle2, Copy, Check } from "lucide-react";
 
 interface PipelineModalProps {
+  header: React.ReactNode;
   isOpen: boolean;
   onClose: () => void;
 }
@@ -69,7 +71,7 @@ const PIPELINE_STEPS = [
   },
 ];
 
-export const PipelineModal: React.FC<PipelineModalProps> = ({ isOpen, onClose }) => {
+export const PipelineModal: React.FC<PipelineModalProps> = ({ isOpen, onClose, header }) => {
   const [activeStepId, setActiveStepId] = useState<number>(1);
   const [copied, setCopied] = useState(false);
 
@@ -93,6 +95,9 @@ export const PipelineModal: React.FC<PipelineModalProps> = ({ isOpen, onClose })
     }).catch(()=>notify("Clipboard unavailable")) ?? notify("Clipboard unavailable");
   };
 
+  const [details,show]=React.useState(false);
+  useEffect(()=>{if(!isOpen)show(false)},[isOpen]);
+  if(isOpen&&!details)return <Research header={header} validation={false} close={onClose} details={()=>show(true)}/>;
   return (
     <AnimatePresence>
       {isOpen && (

@@ -119,8 +119,13 @@
   border-radius: 10px;
   background: #131520;
   transition:
-    background 0.2s,
-    border-color 0.2s;
+    background var(--dur-hover, 200ms) var(--ease-hover, ease),
+    border-color var(--dur-hover, 200ms) var(--ease-hover, ease),
+    box-shadow var(--dur-ui, 260ms) var(--ease-hover, ease),
+    color var(--dur-hover, 200ms) var(--ease-hover, ease),
+    translate var(--dur-hover, 200ms) var(--ease-hover, ease),
+    scale var(--dur-press, 110ms) var(--ease-press, ease-out),
+    transform var(--dur-hover, 200ms) var(--ease-hover, ease);
 }
 :is(.lab, .studio, .inference-room) :is(button, .btn) svg {
   width: 1.15em;
@@ -551,15 +556,6 @@
   height: 70vh;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .lab-body {
-    animation: labIn 0.48s cubic-bezier(0.2, 0.75, 0.25, 1);
-  }
-  @keyframes labIn {
-    from {
-      opacity: 0;
-      transform: translateY(14px);
-    }
-  }
   .patient [data-pump="true"] i {
     animation: chamber 1.1s ease-in-out infinite;
   }
@@ -662,6 +658,7 @@
 
 .view-toggle {
   display: flex;
+  position: relative;
   border: 1px solid #bca5ff46;
   border-radius: 13px;
   padding: 3px;
@@ -669,9 +666,26 @@
 .lab .view-toggle button:not(.details-deck *) {
   border: 0;
   background: none;
+  position: relative;
+  isolation: isolate;
+}
+.view-toggle-label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+}
+.view-toggle-pill {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #d8c4ff, #ab8aff);
+  box-shadow: inset 0 1px #ffffff88, 0 2px 12px #8a5aff44;
 }
 .lab .view-toggle button[aria-pressed="true"]:not(.details-deck *) {
-  background: linear-gradient(135deg, #d8c4ff, #ab8aff);
+  background: transparent;
   color: #130d21;
 }
 .lab .paper {

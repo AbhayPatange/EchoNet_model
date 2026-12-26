@@ -1,0 +1,505 @@
+.lab.readout {
+  --pane: linear-gradient(128deg, #10121df7, #0b0d16fa);
+  --edge: #464858;
+  --soft: #bbbcd1;
+  --unit: min(1vw, 1.8vh);
+  font:
+    400 clamp(14px, 1.11vw, 21px) / 1.35 "Outfit Variable",
+    sans-serif;
+  background: radial-gradient(ellipse at 57% 50%, #191a3066, transparent 63%), #06070d;
+  padding: 2vh 3.5vw 1vh;
+  accent-color: #a485ff;
+}
+.readout .lab-header {
+  margin: 0 0.35vw 2vh;
+}
+.readout h1 {
+  letter-spacing: -0.023em;
+  font-weight: 680;
+}
+.readout .lab-header small {
+  margin-top: 0.12em;
+  font-size: 1.08em;
+}
+.readout .lab-actions {
+  gap: 1.2vw;
+}
+.readout .view-toggle {
+  position: relative;
+  background: #0c0d17;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  isolation: isolate;
+}
+.readout .view-toggle:before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  border-radius: 9px;
+  background: linear-gradient(140deg, #9572ff, #7047f3);
+  box-shadow:
+    inset 0 1px #ffffff66,
+    0 3px 14px #7941ff26;
+  z-index: -1;
+}
+.readout[data-view="Patient view"] .view-toggle:before {
+  transform: translateX(100%);
+}
+.lab.readout .view-toggle button[aria-pressed] {
+  background: transparent;
+  color: white;
+  padding: 0.39em 1.48em;
+}
+.lab.readout .lab-header .lab-actions > button {
+  padding: 0.58em 1.14em;
+}
+.readout .clinical-grid {
+  grid-template-columns: 18.6% 1fr;
+  gap: 0.9vw;
+  height: clamp(335px, 46vh, 720px);
+}
+.readout .viewer {
+  gap: 0;
+}
+.readout .scan-pair {
+  gap: 0.78vw;
+}
+.readout .scan-pair > .surface {
+  padding: 0.55em 1em 0.65em;
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  gap: 0.32em;
+}
+.readout .scan-pair h3 {
+  height: 1.5em;
+  padding-left: 0.2em;
+  font-size: 1.11em;
+}
+.lab.readout .scan-pair h3 button {
+  padding: 0.08em 0.58em;
+  color: #cbbaff;
+  font-weight: 450;
+  font-size: 0.79em;
+}
+.readout .echo-image {
+  background: black;
+}
+.readout .echo-image:before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 9% auto 8% 5%;
+  width: 7px;
+  background: repeating-linear-gradient(#eff0ff99 0 1px, transparent 1px 10%);
+  pointer-events: none;
+}
+.readout .scoring {
+  padding: 0.8em 1.3em;
+  gap: 0.42em;
+}
+.readout .meter {
+  background: none;
+  width: min(94%, 23.4vh);
+}
+.readout .meter:before {
+  display: none;
+}
+.readout .meter svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  width: 100%;
+}
+.readout .meter strong {
+  font-weight: 600;
+  letter-spacing: -0.045em;
+}
+.readout .meter:has(strong) small {
+  font-size: 8.4cqw;
+}
+.readout .model-notes > div:has(svg) {
+  justify-content: flex-start;
+  gap: 1em;
+}
+.readout .model-notes svg {
+  width: 1.32em;
+}
+.readout .model-notes {
+  padding: 0.58em 0.5em 0;
+  font-size: 0.96em;
+}
+.readout .transport {
+  border-radius: 0 0 14px 14px;
+  padding: 0.4em 0.85em;
+}
+.lab.readout .transport button {
+  background: transparent;
+  border-color: transparent;
+  padding: 0.3em 0.55em;
+}
+.lab.readout .transport button:first-child,
+.lab.readout .transport button:hover {
+  background: #35245a;
+  border-color: #775ab7;
+  color: #d8c1ff;
+}
+.readout .transport button:first-child svg {
+  fill: currentColor;
+}
+.readout .curve {
+  padding: 0.68em 1.45em 0.7em;
+}
+.readout .plot,
+.readout .axis {
+  margin: 0 0.7em 0 4em;
+}
+.readout .plot {
+  height: clamp(72px, 16vh, 260px);
+  margin-top: 0.8em;
+  border-left: 1px solid #77798e;
+}
+.readout .plot:before {
+  content: "Volume (mL)";
+  position: absolute;
+  top: 50%;
+  left: -4.2em;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: translateY(-50%) rotate(180deg);
+  font-size: 0.8em;
+}
+.readout .plot .volume-tick {
+  position: absolute;
+  right: calc(100% + 0.6em);
+  translate: 0 -50%;
+  font-size: 0.77em;
+}
+.readout .axis {
+  font-size: 1em;
+  position: relative;
+}
+.readout .axis span,
+.readout .axis:after {
+  font-size: 0.76em;
+  color: var(--soft);
+}
+.readout .axis:after {
+  content: "Sample frame";
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  background: #10111b;
+  padding: 0 0.6em;
+}
+.readout .axis span:nth-child(3) {
+  visibility: hidden;
+}
+.readout .plot i,
+.phase-key:before,
+.phase-key i {
+  background: #9060f6;
+  border: 1.5px solid #d4baff;
+  border-radius: 50%;
+  width: 0.69em;
+  height: 0.69em;
+}
+.readout .plot i {
+  position: absolute;
+  translate: -50% -50%;
+}
+.readout .plot [data-phase="ES"],
+.readout .phase-key i {
+  background: #58eab4;
+  border-color: #a6ffe2;
+}
+.readout .curve .phase-key {
+  font-size: 0.87em;
+  color: #eeeef6;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  margin-right: 1.75em;
+}
+.phase-key:before {
+  content: "";
+}
+.phase-key i {
+  margin-left: 1.1em;
+}
+.readout .frame-tag {
+  position: absolute;
+  bottom: 4%;
+  translate: -50%;
+  border-radius: 4px;
+  padding: 0 0.38em;
+  color: #100927;
+  background: #b294ff;
+  font-size: 0.78em;
+}
+.readout .action-row {
+  margin-top: -0.6vh;
+  font-size: 0.87em;
+}
+.lab.readout .action-row button {
+  background: none;
+  border: none;
+  padding: 0.4em 0.6em;
+  color: #d2c5ff;
+}
+.lab.readout .action-row button:hover {
+  background: #282335;
+}
+.readout[data-view="Patient view"] {
+  background: radial-gradient(ellipse at 57% 49%, #27294488, transparent 53%), #06070d;
+}
+.readout[data-view="Patient view"] h1 {
+  font-size: clamp(28px, 3vw, 56px);
+}
+.readout[data-view="Patient view"] .lab-header {
+  margin-bottom: 0;
+}
+.readout .patient {
+  grid-template-columns: 36% 64%;
+  height: max(405px, 64vh);
+  padding-left: 1.2vw;
+}
+.readout .patient strong {
+  display: block;
+  font-size: clamp(76px, 9.95vw, 190px);
+  font-weight: 690;
+  letter-spacing: -0.055em;
+  line-height: 1.04;
+  background: linear-gradient(130deg, #d4b1ff, #9f71ff);
+  background-clip: text;
+  color: transparent;
+  font-variant-numeric: tabular-nums;
+}
+.readout .patient:has(small.reference-value) strong {
+  font-size: clamp(64px, 8.7vw, 161px);
+}
+.readout .patient h2 {
+  font-size: 1.75em;
+  color: var(--soft);
+  font-weight: 430;
+}
+.readout .patient h3 {
+  font-size: 1.96em;
+  margin: 1.15em 0 0.17em;
+}
+.readout .patient p {
+  font-size: 1.59em;
+  line-height: 1.16;
+  max-width: 16.6em;
+  margin-bottom: 1.12em;
+}
+.lab.readout .patient button {
+  width: 11.5vw;
+  font-size: 1.15em;
+}
+.readout .patient figure {
+  container-type: size;
+  mix-blend-mode: screen;
+  background: radial-gradient(ellipse 48% 70% at 34% 50%, #241f40, transparent);
+  pointer-events: none;
+}
+.readout .patient figure .ventricle {
+  height: auto;
+  width: min(101cqh, 72cqw);
+  left: 33%;
+  top: 50%;
+  translate: -50% -50%;
+  transform-style: flat;
+}
+.readout .ventricle img {
+  filter: saturate(0.82);
+  mask-image: radial-gradient(ellipse, black 60%, transparent 79%);
+}
+.readout .ventricle canvas,
+.readout .ventricle svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.readout .ventricle svg {
+  filter: drop-shadow(0 0 4px #c496ff);
+}
+.readout .ventricle b {
+  left: 100%;
+  right: auto;
+  top: 49.5%;
+  translate: 0 -50%;
+  white-space: nowrap;
+  font-size: 1.46em;
+  font-weight: 450;
+}
+.readout .ventricle b:before {
+  display: none;
+}
+.readout .ventricle small {
+  left: 100%;
+  top: 54%;
+  width: 15em;
+  bottom: auto;
+  max-width: 22cqw;
+}
+.readout .patient figure .ventricle i {
+  top: 49%;
+  left: 50%;
+  background: radial-gradient(#e9baff99, #9948ff77, transparent 70%);
+}
+.readout .notice {
+  padding: 1.3em 1.7em;
+  font-size: 1.38em;
+  background: linear-gradient(115deg, #141523, #161727);
+  border-color: #696383;
+}
+.readout .notice svg {
+  color: #c09aff;
+  width: 2.9em;
+  height: 1.55em;
+  padding-right: 1.3em;
+  border-right: 1px solid #636177;
+  flex-shrink: 0;
+}
+@media (min-width: 901px) and (max-aspect-ratio: 3/2) {
+  .readout .patient figure .ventricle {
+    left: 35%;
+  }
+  .readout .ventricle b {
+    font-size: 1.16em;
+  }
+}
+@media (max-width: 900px) {
+  .readout .patient {
+    height: auto;
+    grid-template-columns: 1fr;
+  }
+  .lab.readout .clinical-grid {
+    grid-template-columns: 1fr;
+    height: auto;
+    gap: 12px;
+  }
+  .readout .meter {
+    width: 110px;
+  }
+  .lab.readout .patient button {
+    width: 130px;
+  }
+  .readout .patient figure .ventricle {
+    left: 35%;
+    width: min(100cqh, 70cqw);
+    top: 50%;
+  }
+  .readout .ventricle b {
+    font-size: clamp(12px, 3vw, 17px);
+    background: none;
+    padding: 0;
+  }
+  .readout .ventricle small {
+    font-size: 11px;
+    max-width: 28cqw;
+  }
+  .readout .patient figure {
+    height: min(76vw, 390px);
+  }
+  .readout .patient p {
+    max-width: 100%;
+    font-size: 1.3em;
+  }
+  .readout .notice {
+    font-size: 1em;
+    padding: 1em;
+  }
+  .readout .phase-key {
+    display: none !important;
+  }
+  .lab.readout .transport button {
+    padding: 0.36em;
+  }
+  .readout .scan-pair > .surface {
+    padding: 0.5em;
+  }
+  .readout .scan-pair h3 {
+    height: 2em;
+  }
+}
+@media (max-width: 550px) {
+  .readout .lab-header .lab-actions {
+    width: 100%;
+    gap: 8px;
+  }
+  .readout .view-toggle {
+    width: 100%;
+  }
+  .readout .lab-header .lab-actions > button {
+    flex: 1;
+  }
+  .readout .scan-pair h3 {
+    height: 3.6em;
+    align-content: center;
+  }
+  .readout .scan-pair {
+    height: 235px;
+  }
+  .readout .transport {
+    padding: 6px 2px;
+  }
+  .readout .curve {
+    padding: 0.8em;
+  }
+  .readout .scoring {
+    padding: 1em;
+  }
+  .readout .model-notes {
+    font-size: 12px;
+    padding-inline: 0;
+  }
+  .readout .model-notes > div {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .readout .patient strong,
+  .readout .patient:has(small.reference-value) strong {
+    font-size: 18vw;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .readout .lab-body {
+    animation: reportReveal 0.65s cubic-bezier(0.16, 0.78, 0.22, 1);
+    --direction: -1;
+  }
+  .readout[data-view="Patient view"] .lab-body {
+    --direction: 1;
+  }
+  .readout .view-toggle:before {
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .readout .meter circle:last-child {
+    animation: meterSweep 1.25s cubic-bezier(0.22, 0.74, 0.26, 1);
+  }
+  .readout .ventricle {
+    animation: heartDepth 1.05s cubic-bezier(0.16, 0.76, 0.24, 1) both;
+  }
+
+  @keyframes meterSweep {
+    from {
+      stroke-dashoffset: 100;
+    }
+  }
+  @keyframes reportReveal {
+    from {
+      opacity: 0;
+      transform: perspective(1500px) translate3d(calc(4vw * var(--direction)), 0, -75px)
+        rotateY(calc(-5deg * var(--direction)));
+    }
+  }
+  @keyframes heartDepth {
+    from {
+      opacity: 0;
+      transform: perspective(1000px) translateZ(-180px) rotateY(-19deg) rotateX(5deg);
+    }
+  }
+}

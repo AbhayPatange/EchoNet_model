@@ -18,7 +18,12 @@ export function Atmosphere() {
       u: Math.random(), v: Math.random(), z: 1 + i % 3,
       phase: Math.random() * 6.28, side: i % 2,
     }));
+    let last = -Infinity;
     function draw(ms: number) {
+      if (!reduced) frame = requestAnimationFrame(draw);
+      // Ambient motion is slow. Reserve the display refresh budget for the cine and controls.
+      if (ms - last < 32) return;
+      last = ms;
       const t = ms / 1000;
       x += (tx - x) * 0.045;
       y += (ty - y) * 0.045;
@@ -35,12 +40,12 @@ export function Atmosphere() {
         const radius = 0.45 + z * 0.45;
         ctx!.fillRect(px, py, radius, radius);
       }
-      if (!reduced) frame = requestAnimationFrame(draw);
     }
     const observer = new ResizeObserver(() => {
       w = canvas.width = canvas.clientWidth;
       h = canvas.height = canvas.clientHeight;
       cancelAnimationFrame(frame);
+      last = -Infinity;
       draw(performance.now());
     });
     observer.observe(canvas);

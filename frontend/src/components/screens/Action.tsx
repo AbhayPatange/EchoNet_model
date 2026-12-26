@@ -1,23 +1,24 @@
-import React, { useRef, useEffect, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { motion, useSpring } from "motion/react";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
-import { LoaderCircle } from "lucide-react";
 
-export function Action({ run, kind = "", children, disabled }: React.PropsWithChildren<{
-  run: () => void; kind?: string; disabled?: boolean;
+
+export function Action({ run, kind = "", children, disabled, immediate = false }: React.PropsWithChildren<{
+  run: () => void; kind?: string; disabled?: boolean; immediate?: boolean;
 }>) {
   const reduced = useReducedMotion();
-  const [busy, setBusy] = useState(false);
-  const timer = useRef<number | undefined>(undefined);
-  const spring = { stiffness: 260, damping: 23 };
+  const spring = { stiffness: 320, damping: 24 };
   const x = useSpring(0, spring), y = useSpring(0, spring);
   const rotateX = useSpring(0, spring), rotateY = useSpring(0, spring);
   const clear = () => { x.set(0); y.set(0); rotateX.set(0); rotateY.set(0); };
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const beatRef = useRef<number>(0);
+
+  useEffect(() => () => window.clearTimeout(beatRef.current), []);
+
   return <motion.button type="button" className={"ec-action " + kind}
     style={{ x, y, rotateX, rotateY, transformPerspective: 780 }}
     whileHover={reduced ? undefined : { scale: 1.018 }}
-    whileTap={reduced ? undefined : { scale: 0.965 }}
+    whileTap={reduced ? undefined : { scale: 0.962 }}
     transition={{ type: "spring", ...spring }}
     onPointerMove={e => {
       if (reduced || e.pointerType !== "mouse") return;
@@ -28,20 +29,34 @@ export function Action({ run, kind = "", children, disabled }: React.PropsWithCh
       rotateX.set(-dy * 7); rotateY.set(dx * 7);
     }}
     onPointerLeave={clear} onBlur={clear}
-    aria-busy={busy} disabled={disabled}
+    disabled={disabled}
     onClick={e => {
-      if (busy) return;
-      clear();
-      if (reduced || !e.detail) { run(); return; }
-      const r = e.currentTarget.getBoundingClientRect();
-      const ripple = e.currentTarget.querySelector<HTMLElement>(".ec-ripple")!;
-      ripple.style.background = `radial-gradient(circle at ${e.clientX-r.left}px ${e.clientY-r.top}px, #ffffff85, transparent 65%)`;
-      ripple.animate([{ opacity: 0.9, scale: "0.65" }, { opacity: 0, scale: "1.5" }], 390);
-      setBusy(true);
-      timer.current = window.setTimeout(() => { setBusy(false); run(); }, 180);
+      window.clearTimeout(beatRef.current);
+      if (!reduced) {
+        const r = e.currentTarget.getBoundingClientRect();
+        const cx = e.detail ? e.clientX - r.left : r.width / 2;
+        const cy = e.detail ? e.clientY - r.top : r.height / 2;
+        const ripple = e.currentTarget.querySelector<HTMLElement>(".ec-ripple");
+        if (ripple) {
+          ripple.style.background = `radial-gradient(circle at ${cx}px ${cy}px, #ffffff85, transparent 65%)`;
+          ripple.animate(
+            [{ opacity: 0.92, scale: "0.62" }, { opacity: 0, scale: "1.55" }],
+            { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "none" }
+          );
+        }
+      }
+      if (reduced || immediate || !e.detail) {
+        clear();
+        run();
+        return;
+      }
+      beatRef.current = window.setTimeout(() => {
+        clear();
+        run();
+      }, 65);
     }}>
     <span className="ec-ripple" aria-hidden />
-    {busy && <LoaderCircle className="ec-spinner" aria-hidden />}
+
     {children}
   </motion.button>;
 }

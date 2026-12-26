@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { useSurfaceHover } from "../hooks/useSurfaceHover";
+import { useReducedMotion } from "../hooks/useReducedMotion";
 
 export function notify(text:string){
   window.dispatchEvent(new CustomEvent("echo-toast",{detail:text}));
@@ -7,38 +9,9 @@ export function notify(text:string){
 
 export function Feedback(){
   useSurfaceHover();
+  const reduced = useReducedMotion();
   const [message,setMessage]=useState("");
-  useEffect(()=>{
-    const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-    const instances=new Map<HTMLElement,{destroy:()=>void}>();
-    let disposed=false;
-    import("lenis").then(({default:Lenis})=>{
-      if(disposed)return;
-      function refresh(){
-        instances.forEach((instance,el)=>{
-          if(!el.isConnected||reduced.matches){instance.destroy();instances.delete(el)}
-        });
-        if(reduced.matches)return;
-        document.querySelectorAll<HTMLElement>(".echo-start,.study-page,[data-workstation]").forEach(wrapper=>{
-          const content=wrapper.querySelector<HTMLElement>(".ec-layout,.study-shell")??wrapper.firstElementChild;
-          if(!(content instanceof HTMLElement)||instances.has(wrapper))return;
-          instances.set(wrapper,new Lenis({wrapper,content,duration:1.15,syncTouch:true,autoRaf:true,
-            prevent:el=>!!el.closest('canvas,input,select,.study-cases,.sample-picker,.cine-ribbon,[role="dialog"]')}));
-        });
-      }
-      refresh();
-      reduced.addEventListener("change",refresh);
-      const observer=new MutationObserver(records=>{
-        if(records.some(record=>Array.from(record.addedNodes).concat(Array.from(record.removedNodes)).some(
-          node=>node instanceof HTMLElement && (node.matches(".echo-start,.study-page,[data-workstation]") || node.querySelector(".echo-start,.study-page,[data-workstation]"))
-        )))refresh();
-      });
-      observer.observe(document.querySelector("main")!,{subtree:true,childList:true});
-      cleanup=()=>{observer.disconnect();reduced.removeEventListener("change",refresh)};
-    });
-    let cleanup=()=>{};
-    return ()=>{disposed=true;cleanup();instances.forEach(instance=>instance.destroy())};
-  },[]);
+  // Native scrolling avoids independent animation loops on hidden panels.
   useEffect(()=>{
     let timer=0;
     function show(e:Event){
@@ -81,5 +54,23 @@ export function Feedback(){
     document.addEventListener("keydown",trap,true);
     return ()=>{observer.disconnect();document.removeEventListener("keydown",trap,true)};
   },[]);
-  return <div role="status" aria-live="polite" className="echo-toast">{message && <button onClick={()=>setMessage("")}>{message} ×</button>}</div>;
+  return (
+    <div role="status" aria-live="polite" className="echo-toast">
+      <AnimatePresence mode="wait">
+        {message && (
+          <motion.button
+            key={message}
+            type="button"
+            onClick={() => setMessage("")}
+            initial={reduced ? { opacity: 1 } : { opacity: 0, y: 14, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.95 }}
+            transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 30 }}
+          >
+            {message} ×
+          </motion.button>
+        )}
+      </AnimatePresence>
+    </div>
+  );
 }

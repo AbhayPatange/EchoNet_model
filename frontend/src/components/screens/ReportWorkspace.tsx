@@ -1,4 +1,6 @@
+import { efBand } from "../../lib/lvef";
 import React, { useState, useEffect, useRef } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   Activity,
   ArrowLeft,
@@ -42,7 +44,7 @@ interface Props {
   onNewAnalysis: () => void;
   recent: Result[];
 }
-const pct = (s: Result) => s.lvef.toFixed(s.actualEf == null ? 1 : 2) + "%";
+const pct = (s: Result) => s.lvef.toFixed(1) + "%";
 const discrepancy = (s: Result) =>
   s.actualEf == null ? "" : Math.abs(s.lvef - s.actualEf).toFixed(2) + " pp";
 const title = (s: Result) => s.filename || s.patientHash;
@@ -301,6 +303,7 @@ export function DashboardScreen({
   onNewAnalysis,
   recent,
 }: Props) {
+  const reduced = useReducedMotion();
   const [mode, setMode] = useState<Section>("Clinical"),
     [confirm, ask] = useState(false);
   const workspace = useRef<HTMLDivElement>(null);
@@ -401,7 +404,7 @@ export function DashboardScreen({
       new Blob(
         [
           JSON.stringify(
-            [s, compare].map((t) => ({ id: t.id, lvef: t.lvef, illustrativeVolume: t.volumeCurve })),
+            [s, compare].map((t) => ({ id: t.id, lvef: t.lvef, lvefBand: efBand(t.lvef).label, illustrativeVolume: t.volumeCurve })),
             null,
             2,
           ),
@@ -477,12 +480,34 @@ export function DashboardScreen({
               )}
               {["Clinical", "Patient view"].includes(mode) && (
                 <div className="view-toggle">
-                  <button aria-pressed={mode === "Clinical"} onClick={() => setMode("Clinical")}>
-                    {mode === "Clinical" && <ScanLine />}Clinical
-                  </button>
-                  <button aria-pressed={mode === "Patient view"} onClick={() => setMode("Patient view")}>
-                    {mode === "Clinical" && <Activity />}Patient view
-                  </button>
+                  {(["Clinical", "Patient view"] as const).map((tabMode) => {
+                    const selected = mode === tabMode;
+                    return (
+                      <button
+                        key={tabMode}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setMode(tabMode)}
+                      >
+                        {selected && (
+                          <motion.span
+                            layoutId="report-view-pill"
+                            className="view-toggle-pill"
+                            aria-hidden="true"
+                            transition={
+                              reduced
+                                ? { duration: 0 }
+                                : { type: "spring", stiffness: 420, damping: 32 }
+                            }
+                          />
+                        )}
+                        <span className="view-toggle-label">
+                          {mode === "Clinical" && (tabMode === "Clinical" ? <ScanLine /> : <Activity />)}
+                          {tabMode}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
               {mode === "Compare" && (
@@ -508,7 +533,19 @@ export function DashboardScreen({
             </div>
           </header>
         )}
-        <div className="lab-body" key={mode}>
+        <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          className="lab-body"
+          key={mode}
+          initial={reduced ? false : { opacity: 0, y: 10, scale: 0.994 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={reduced ? undefined : { opacity: 0, y: -8, scale: 0.994 }}
+          transition={
+            reduced
+              ? { duration: 0 }
+              : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
+          }
+        >
           {mode === "Clinical" && (
             <ReportPreparation active={active}>
               <ClinicalConsole
@@ -647,7 +684,7 @@ export function DashboardScreen({
                   <option value="">Choose study B</option>
                   {choices.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {title(r)} · {pct(r)}
+                      {title(r)} · {pct(r)} · {efBand(r.lvef).label}
                     </option>
                   ))}
                 </select>
@@ -700,7 +737,9 @@ export function DashboardScreen({
                             Study {k ? "B" : "A"} · {t.sourceMode === "demo_preset" ? "Demo · " : ""}
                             {title(t)}
                           </span>{" "}
-                          <em>LVEF {pct(t)}</em>
+                          <em style={{color:efBand(t.lvef).color,background:efBand(t.lvef).color+"14",borderColor:efBand(t.lvef).color+"55"}}>
+                            LVEF {pct(t)} · {efBand(t.lvef).label}
+                          </em>
                         </h3>
                         <Scan s={t} i={linked || !k ? p.frame : q.frame} />
                         <Transport label={k ? "B" : "A"} p={linked || !k ? p : q} />
@@ -722,12 +761,12 @@ export function DashboardScreen({
             <>
               <div className="patient">
                 <div>
-                  <strong>{pct(s)}</strong>
+                  <strong style={{color: efBand(s.lvef).color, background: "none"}}>{pct(s)}</strong>
                   <h2>{demo ? "Demo ejection fraction" : "Estimated ejection fraction"}</h2>
-                  <h3>What does this mean?</h3>
+                  <h3 style={{color: efBand(s.lvef).color}}>{efBand(s.lvef).label} · {efBand(s.lvef).range}</h3>
                   {s.actualEf != null && (
                     <small>
-                      Reference {s.actualEf}% · Difference of {discrepancy(s)}
+                      <span style={{color:efBand(s.actualEf).color}}>Reference {s.actualEf}%</span> · Difference of {discrepancy(s)}
                     </small>
                   )}
                   <p>This estimate describes how much blood leaves the left ventricle with each beat.</p>
@@ -774,29 +813,50 @@ export function DashboardScreen({
               </div>
             </>
           )}
-        </div>
+        </motion.div>
+        </AnimatePresence>
       </div>
-      {confirm && (
-        <div className="confirm-shade" role="dialog" aria-modal="true" aria-label="Confirm New Analysis">
-          <div className="surface">
-            <h2>Start New Analysis?</h2>
-            <p>Return to Upload and clear the current study preview?</p>
-            <div className="lab-actions">
-              <button onClick={() => ask(false)}>Cancel</button>
-              <button
-                className="primary"
-                onClick={() => {
-                  ask(false);
-                  setMode("Clinical");
-                  onNewAnalysis();
-                }}
-              >
-                Confirm &amp; Return to Upload
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {confirm && (
+          <motion.div
+            className="confirm-shade"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirm New Analysis"
+            initial={reduced ? { opacity: 1 } : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0 }}
+            transition={{ duration: reduced ? 0 : 0.18 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) ask(false);
+            }}
+          >
+            <motion.div
+              className="surface"
+              initial={reduced ? false : { opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 8 }}
+              transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 360, damping: 28 }}
+            >
+              <h2>Start New Analysis?</h2>
+              <p>Return to Upload and clear the current study preview?</p>
+              <div className="lab-actions">
+                <button onClick={() => ask(false)}>Cancel</button>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    ask(false);
+                    setMode("Clinical");
+                    onNewAnalysis();
+                  }}
+                >
+                  Confirm &amp; Return to Upload
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

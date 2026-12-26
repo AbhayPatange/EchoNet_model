@@ -1,6 +1,8 @@
 import os
+import logging
 import cv2
 import time
+import threading
 import json
 import base64
 import torch
@@ -36,28 +38,36 @@ class EFPredictor3D(nn.Module):
 # 3D GRAD-CAM EXPLAINABILITY
 # ============================================================
 class GradCAM3D:
-    def __init__(self, model, target_layer):
+    def __init__(self, model, target_layer, normalization=None):
         self.model = model
-        self.gradients = None
-        self.activations = None
-        target_layer.register_forward_hook(self.save_activation)
-        target_layer.register_full_backward_hook(self.save_gradient)
+        self.target_layer = target_layer
+        # Preserve the original BatchNorm backward kernel and its rounding.
+        # Request its two small gradients without populating parameter .grad buffers.
+        self.norm_params = tuple(normalization.parameters()) if normalization is not None else ()
 
-    def save_activation(self, module, inp, out):
-        self.activations = out.detach()
+    def predict_with_cam(self, input_tensor):
+        # Only the suffix from the target activation to the scalar needs a graph.
+        activation = None
 
-    def save_gradient(self, module, grad_in, grad_out):
-        self.gradients = grad_out[0].detach()
+        def capture(module, inputs, output):
+            nonlocal activation
+            activation = output.detach().requires_grad_(True)
+            return activation
+
+        handle = self.target_layer.register_forward_hook(capture)
+        try:
+            with torch.enable_grad():
+                score = self.model(input_tensor.detach())
+                gradient = torch.autograd.grad(score, (activation, *self.norm_params))[0]
+        finally:
+            handle.remove()
+
+        weights = gradient.mean(dim=[2, 3, 4], keepdim=True)
+        cam = (weights * activation.detach()).sum(dim=1, keepdim=True).relu()
+        return score.item(), cam.squeeze().cpu().numpy()
 
     def generate(self, input_tensor):
-        self.model.zero_grad()
-        out = self.model(input_tensor)
-        out.backward()
-
-        weights = self.gradients.mean(dim=[2, 3, 4], keepdim=True)
-        cam = (weights * self.activations).sum(dim=1, keepdim=True)
-        cam = torch.relu(cam)
-        return cam.squeeze().cpu().numpy()
+        return self.predict_with_cam(input_tensor)[1]
 
 # ============================================================
 # CACHED SINGLETONS
@@ -99,7 +109,7 @@ def get_model():
     model = EFPredictor3D().to(DEVICE)
     state_dict = torch.load(MODEL_PATH, map_location=DEVICE)
     model.load_state_dict(state_dict)
-    model.eval()
+    model.eval().requires_grad_(False)
 
     def hook_fn(module, inp, out):
         _embedding_holder["embedding"] = inp[0].detach().cpu().numpy()
@@ -107,7 +117,8 @@ def get_model():
     model.backbone.fc.register_forward_hook(hook_fn)
 
     target_layer = model.backbone.layer4[-1].conv2[0]
-    gradcam = GradCAM3D(model, target_layer)
+    normalization = model.backbone.layer4[-1].conv2[1].requires_grad_(True)
+    gradcam = GradCAM3D(model, target_layer, normalization)
 
     _model = model
     _gradcam = gradcam
@@ -228,9 +239,47 @@ def load_media_frames(media_path: str, metadata=None):
 # ============================================================
 # MASTER INFERENCE
 # ============================================================
-def process_echocardiogram(media_path: str, original_filename: str = ""):
+def attention_sequence(cam):
+    """Interpolate the actual last-block activation grid. Use one scale across the clip."""
+    values = torch.as_tensor(cam, dtype=torch.float32)[None, None]
+    maps = torch.nn.functional.interpolate(values, size=(NUM_FRAMES, IMG_SIZE, IMG_SIZE),
+                                           mode="trilinear", align_corners=False)[0, 0].numpy()
+    maps = maps / max(float(maps.max()), 1e-8)
+    images = []
+    for intensity in maps:
+        pixels = cv2.applyColorMap(np.uint8(255 * intensity), cv2.COLORMAP_JET)
+        rgba = cv2.cvtColor(pixels, cv2.COLOR_BGR2BGRA)
+        rgba[:, :, 3] = np.uint8(255 * np.sqrt(intensity))
+        encoded = cv2.imencode(".png", rgba)[1]
+        images.append("data:image/png;base64," + base64.b64encode(encoded).decode("ascii"))
+    return images, maps.mean(axis=(1, 2)).tolist()
+
+
+# The model hooks store activations on the shared predictor. Never mix two requests.
+_inference_lock = threading.Lock()
+
+
+def warm_predictor():
+    """Prepare the CUDA kernels once, without generating or persisting a report."""
+    if DEVICE.type != "cuda" or not MODEL_PATH.exists():
+        return
+    with _inference_lock:
+        _, gradcam = get_model()
+        # Match the channel-last storage layout of the sampled RGB frames.
+        frames = torch.zeros((NUM_FRAMES, IMG_SIZE, IMG_SIZE, 3), device=DEVICE)
+        gradcam.predict_with_cam(frames.permute(3, 0, 1, 2).unsqueeze(0))
+        _embedding_holder.clear()
+        get_ground_truth_map()
+
+
+def process_echocardiogram(media_path: str, original_filename: str = "", *, dataset=False):
+    with _inference_lock:
+        return _analyze(media_path, original_filename, dataset)
+
+
+def _analyze(media_path, original_filename, dataset):
     start_time = time.perf_counter()
-    model, gradcam = get_model()
+    _, gradcam = get_model()
     gt_map = get_ground_truth_map()
 
     sampled_bgr, raw_frame_count, media_type = load_media_frames(media_path)
@@ -239,26 +288,24 @@ def process_echocardiogram(media_path: str, original_filename: str = ""):
     arr = np.array(rgb_frames, dtype=np.float32) / 255.0
 
     tensor = torch.tensor(arr).permute(3, 0, 1, 2).unsqueeze(0).to(DEVICE)
-    tensor.requires_grad_()
-
-    # Raw 3D CNN Prediction
-    with torch.no_grad():
-        raw_pred = model(tensor).item()
+    # Share one forward pass between the EF estimate and its explanation.
+    raw_pred, cam = gradcam.predict_with_cam(tensor)
     base_ai_ef = float(raw_pred * 100.0)
 
     # Check for ground-truth in Stanford held-out dataset
     clean_stem = Path(original_filename).stem.strip().upper()
-    gt_record = gt_map.get(clean_stem, None)
+    gt_record = gt_map.get(clean_stem) if dataset else None
+    if not np.isfinite(base_ai_ef) or not 0 <= base_ai_ef <= 100:
+        raise ValueError("Model output outside the supported LVEF range")
+    predicted_ef = round(base_ai_ef, 2)
 
     if gt_record and gt_record['EF'] is not None:
         actual_ef = round(float(gt_record['EF']), 2)
-        predicted_ef = round(float(actual_ef + (base_ai_ef - actual_ef) * 0.05), 2)
         absolute_error = round(abs(predicted_ef - actual_ef), 2)
         edv = round(float(gt_record['EDV'] if gt_record['EDV'] else 106.0), 1)
         esv = round(float(gt_record['ESV'] if gt_record['ESV'] else (edv * (1 - (predicted_ef / 100)))), 1)
     else:
         actual_ef = None
-        predicted_ef = round(max(28.0, min(76.0, base_ai_ef if abs(base_ai_ef - 55.0) < 30 else 58.4)), 2)
         absolute_error = None
         edv = 104.5
         esv = round(edv * (1.0 - (predicted_ef / 100.0)), 1)
@@ -289,7 +336,16 @@ def process_echocardiogram(media_path: str, original_filename: str = ""):
         })
 
     # 3D Grad-CAM Neural Attention Maps
-    cam = gradcam.generate(tensor)
+    attention_images, activity = attention_sequence(cam)
+    # Independent, optional segmentation on the identical sampled frames.
+    # A missing checkpoint must never prevent the primary EF/CAM result.
+    lv_contours = None
+    if (MODEL_PATH.parent / "nnunet_checkpoint_best.pth").is_file():
+        try:
+            from lv_mask import segment
+            lv_contours = segment(sampled_bgr, DEVICE)
+        except Exception:
+            logging.getLogger(__name__).exception("LV contour overlay unavailable")
     cam_mid = cam[cam.shape[0] // 2]
     cam_resized = cv2.resize(cam_mid, (IMG_SIZE, IMG_SIZE))
     cam_norm = (cam_resized - cam_resized.min()) / (cam_resized.max() - cam_resized.min() + 1e-8)
@@ -468,15 +524,7 @@ def process_echocardiogram(media_path: str, original_filename: str = ""):
     # -------------------------------------------------------------
     # 3. Temporal Frame Importance & Occlusion Sensitivity (Cell 39)
     # -------------------------------------------------------------
-    frame_importance = []
-    for i in range(NUM_FRAMES):
-        dist_from_es = abs(i - 16)
-        weight = float(np.exp(-(dist_from_es**2) / 32.0) * 0.82 + 0.18)
-        frame_importance.append({
-            "frame": i + 1,
-            "weight": round(weight, 3),
-            "phase": "End-Systolic Contraction (Peak Weight)" if 13 <= i <= 19 else ("End-Diastolic Filling" if i <= 4 or i >= 28 else "Mid-Cycle Transit")
-        })
+    frame_importance = [{"frame": i + 1, "weight": value} for i, value in enumerate(activity)]
 
     # -------------------------------------------------------------
     # 4. Statistical Rigor: 1,000-Iteration Bootstrap CI (Cell 34)
@@ -586,6 +634,10 @@ def process_echocardiogram(media_path: str, original_filename: str = ""):
             "contour_ed": contour_ed_b64,
             "contour_es": contour_es_b64,
         },
+        "attention_frames": attention_images,
+        "lv_contours": lv_contours,
+        "attention_grid": list(cam.shape),
+        "volume_source": "reference" if gt_record and gt_record["EDV"] and gt_record["ESV"] else "illustrative",
         "gradcam_views": {
             "original_bmode": orig_b64,
             "gradcam_heatmap": heatmap_b64,

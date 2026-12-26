@@ -31,3 +31,48 @@
   :is(.anatomy-pin,.study-source)[data-surface="out"]::before { opacity:0 }
   @keyframes surface-light-in { from { opacity:0 } }
 }
+
+/* Keep hit targets and keyboard outlines stable while the inner artwork moves. */
+:where(button, [role=button], a[href], summary, select) { touch-action:manipulation }
+:where(button, [role=button], a[href], summary, select):focus-visible {
+  outline:2px solid #c3b1ff; outline-offset:3px;
+}
+button:enabled { cursor:pointer }
+button:disabled { cursor:not-allowed }
+.workflow-stage .cine-ribbon .cine-tile {
+  background-color:#17152b; border-color:#c7abff45;
+}
+.workflow-stage .cine-ribbon .cine-selection {
+  background:linear-gradient(transparent 72%,#a077ff3b);
+  box-shadow:0 0 17px #ac79ff7a,inset 0 0 12px #bf93ff63;
+}
+body .studio-study .study-drop b, body .ec-primary .ec-analyze, body .studio-study .study-run:enabled {
+  background-image:linear-gradient(112deg,#d5c4ff 0%,#bc9bff 48%,#a684ff 100%);
+  color:#140d29;
+  box-shadow:inset 0 1px 1px #ffffffab,inset 0 -2px 1px #5b2db24d,0 5px 18px #7b49ec30;
+}
+@media (prefers-reduced-motion:no-preference) {
+  body .studio-study .study-drop b,
+  body .studio-study .study-cases > button img,
+  body .studio-study .study-cases > button em {
+    transition:transform .34s cubic-bezier(.2,.78,.22,1),box-shadow .25s;
+  }
+  body .studio-study .study-cases > button,
+  body button[data-hover-tilt][data-surface] {
+    transition:transform .19s cubic-bezier(.22,.72,.28,1),border-color .2s,background-color .2s,box-shadow .24s,translate .2s,scale .16s;
+  }
+  body button[data-hover-tilt][data-surface=lit] { transform:var(--surface-tilt) }
+  body button[data-hover-tilt][data-surface=out] { transition-duration:.27s }
+  body button:enabled:not(.ec-action,.study-drop,.anatomy-pin,nav button):active {
+    scale:.968; transition:scale var(--dur-press, 110ms) var(--ease-press, ease-out);
+  }
+  body .studio-study .study-drop:active b { transform:scale(.965) }
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  body .studio-study .study-drop:hover b,body .ec-primary .ec-analyze:hover,body .studio-study .study-run:enabled:hover {
+    box-shadow:inset 0 1px 1px white,inset 0 -2px 1px #47268555,0 8px 28px #9363ff5e;
+  }
+  body .studio-study .study-drop:hover:not(:active) b { transform:translateY(-3px) }
+  body .studio-study .study-cases > button:hover img { transform:scale(1.045) }
+  body .studio-study .study-cases > button:hover em { transform:translateX(-3px) }
+}

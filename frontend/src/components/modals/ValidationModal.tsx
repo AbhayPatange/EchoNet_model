@@ -1,3 +1,4 @@
+import {Research} from "../screens/Research";
 import React, { useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X, CheckCircle2, Info, BarChart2 } from "lucide-react";
@@ -12,6 +13,7 @@ import {
 } from "recharts";
 
 interface ValidationModalProps {
+  header: React.ReactNode;
   isOpen: boolean;
   onClose: () => void;
 }
@@ -23,7 +25,7 @@ const BENCHMARK_BAR_DATA = [
   { method: "Single-Frame Baseline", mae: 7.8, color: "#E8B84A" },
 ];
 
-export const ValidationModal: React.FC<ValidationModalProps> = ({ isOpen, onClose }) => {
+export const ValidationModal: React.FC<ValidationModalProps> = ({ isOpen, onClose, header }) => {
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -33,6 +35,9 @@ export const ValidationModal: React.FC<ValidationModalProps> = ({ isOpen, onClos
     return () => window.removeEventListener("keydown", handleKey);
   }, [isOpen, onClose]);
 
+  const [details,show]=React.useState(false);
+  useEffect(()=>{if(!isOpen)show(false)},[isOpen]);
+  if(isOpen&&!details)return <Research header={header} validation={true} close={onClose} details={()=>show(true)}/>;
   return (
     <AnimatePresence>
       {isOpen && (

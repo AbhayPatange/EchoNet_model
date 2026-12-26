@@ -6,6 +6,7 @@ export const landmarks = [
 ] as const;
 
 export interface Inspection {
+  leaders?:React.RefObject<SVGSVGElement | null>;
   mode:"Tissue"|"Neural"|"Crystal"|"Flow";
   cut:number; ef:number; bpm:number; color:string; pins:boolean;
   focus:number; inspect:(id:number)=>void; home:number;

@@ -1,0 +1,297 @@
+.lab[data-view="Export PDF"] {
+  padding: 2.6vh 3.25vw 0.8vh;
+  background: radial-gradient(ellipse at 34% 42%, #171b3099, transparent 60%), #060810;
+}
+.export-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 31%;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 2.25vw;
+  height: max(615px, 88vh);
+  font-size: clamp(13px, min(1.13vw, 2.05vh), 22px);
+}
+.print-preview {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0.65vh;
+  min-height: 0;
+  min-width: 0;
+}
+.sheet-scroll {
+  display: flex;
+  overflow: auto;
+  padding: 6px 8px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.print-page {
+  margin: auto;
+  flex: none;
+  background: white;
+  display: grid;
+  place-items: center;
+  box-shadow:
+    0 12px 52px #0007,
+    0 0 2px #ffffffbd;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .print-page,
+  .print-content {
+    transition:
+      width var(--dur-ui, 260ms) var(--ease-out-expo, cubic-bezier(0.22, 1, 0.36, 1)),
+      height var(--dur-ui, 260ms) var(--ease-out-expo, cubic-bezier(0.22, 1, 0.36, 1));
+  }
+}
+.print-content canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.print-zoom {
+  display: flex;
+  align-items: center;
+  border: 1px solid #51556b;
+  border-radius: 99px;
+  background: linear-gradient(#212431, #0e111c);
+  justify-self: center;
+  padding: 0.12em 0.45em;
+}
+.lab .export-desk .print-zoom :is(button, select) {
+  border: 0;
+  background: none;
+  padding: 0.38em 0.7em;
+}
+.lab .export-desk .print-zoom button:hover,
+.lab .export-desk .pdf-panel header button:hover,
+.lab .print-zoom button[aria-pressed="true"] {
+  background: #453966;
+}
+.lab .export-desk .print-zoom select {
+  border-inline: 1px solid #56596c;
+  border-radius: 0;
+  padding: 0.06em 0.6em;
+}
+.print-zoom option {
+  background: #10101b;
+}
+.pdf-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 6px 0 calc(3.1em + 0.65vh);
+  padding: 1.15em 1.25em 1.3em;
+  border: 1px solid #484c63;
+  border-radius: 1.12em;
+  background: linear-gradient(135deg, #121521, #0a0c16 60%, #10111c);
+  box-shadow:
+    inset 0 1px #ffffff08,
+    0 14px 42px #0003;
+}
+.pdf-panel header {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  border-bottom: 1px solid #54586e;
+  padding-bottom: 0.9em;
+}
+.pdf-panel header > svg {
+  width: 2em;
+  height: 2em;
+  margin: 0 0.35em;
+  color: #dedced;
+}
+.lab .pdf-panel header h1 {
+  font-size: 1.72em;
+  margin-right: auto;
+  letter-spacing: -0.032em;
+}
+.lab .pdf-panel header button {
+  padding: 0.36em;
+  color: #d5d1e3;
+}
+.pdf-panel fieldset {
+  padding: 0 0.7em 1.28em;
+  border-bottom: 1px solid #54586e;
+  margin-top: 1em;
+  display: grid;
+  gap: 1em;
+}
+.pdf-panel legend {
+  font-size: 1.24em;
+  font-weight: 570;
+  margin-bottom: 0.68em;
+}
+.pdf-panel fieldset label,
+.pdf-panel .orientation {
+  display: grid;
+  grid-template-columns: 32% 68%;
+  align-items: center;
+  color: #e3e3f2;
+}
+.lab .pdf-panel fieldset :is(select, button) {
+  font-size: 0.94em;
+  min-width: 0;
+  background: #10121d;
+  border: 1px solid #52566c;
+  border-radius: 0.58em;
+  padding: 0.45em 0.57em;
+}
+.pdf-panel .orientation > div {
+  display: grid;
+  grid-template-columns: 1fr 1.13fr;
+  gap: 0.55em;
+}
+.lab .pdf-panel .orientation button {
+  font-size: 0.87em;
+  gap: 0.3em;
+  padding: 0.55em 0.15em;
+}
+.pdf-panel .orientation button:last-child svg {
+  transform: rotate(90deg);
+}
+.lab .pdf-panel .orientation button[aria-pressed="true"] {
+  background: linear-gradient(130deg, #d9c4ff, #ad83ff);
+  color: #180c2b;
+  border-color: #d4bbff;
+  box-shadow: 0 0 15px #8350f42a;
+}
+.print-checks {
+  display: grid;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  flex: 1;
+  margin: 0.45em 0 1.05em;
+}
+.print-checks label {
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  cursor: pointer;
+  padding: 0.47em 0.5em;
+  border-bottom: 1px solid #32354a;
+}
+.print-checks label:last-child {
+  border: 0;
+}
+.print-checks label:hover {
+  background: #aa89ff0a;
+}
+.print-checks input {
+  width: 1.4em;
+  height: 1.4em;
+  accent-color: #b38aff;
+  cursor: pointer;
+  flex: none;
+}
+.print-checks svg {
+  width: 1.8em;
+  height: 1.8em;
+  stroke-width: 1.4;
+  color: #d8d2ef;
+  flex: none;
+}
+.print-checks span {
+  font-size: 1.05em;
+  font-weight: 560;
+}
+.lab .print-checks small {
+  display: block;
+  font-size: 0.8em;
+  margin-top: 0.15em;
+  color: #c8c9da;
+}
+.print-checks input:not(:checked) ~ * {
+  opacity: 0.58;
+}
+.lab .pdf-panel > button.primary {
+  font-size: 1.22em;
+  border-radius: 0.56em;
+  padding: 0.58em;
+  background: linear-gradient(165deg, #ac83ff, #7743ed);
+  box-shadow:
+    inset 0 1px 2px #dec9ff99,
+    0 6px 25px #6839c529;
+}
+.pdf-panel > small {
+  margin-bottom: 0.6em;
+}
+@media (min-width: 901px) and (max-height: 695px) {
+  .pdf-panel {
+    font-size: 12px;
+  }
+}
+@media (min-width: 901px) and (max-width: 1150px) {
+  .export-desk {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 1vw;
+  }
+}
+@media (max-width: 900px) {
+  .export-desk {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    height: auto;
+    gap: 18px;
+    font-size: 14px;
+  }
+  .print-preview {
+    height: min(80vw, 68vh);
+    min-height: 335px;
+  }
+  .pdf-panel {
+    margin: 0 0 20px;
+    padding: 1em;
+  }
+  .print-checks label {
+    padding-block: 1em;
+  }
+  .pdf-panel fieldset {
+    padding-inline: 0;
+  }
+  .print-checks {
+    grid-template-rows: repeat(4, auto);
+  }
+}
+@media (max-width: 420px) {
+  .export-desk {
+    font-size: 12px;
+  }
+  .print-checks label {
+    gap: 1em;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .print-page {
+    animation: pageTurn 0.75s cubic-bezier(0.16, 0.76, 0.22, 1) both;
+    transform-origin: 15% 50%;
+  }
+  .print-page,
+  .print-content {
+    transition:
+      width 0.34s ease,
+      height 0.34s ease;
+  }
+  .pdf-panel {
+    animation: panelEnter 0.68s cubic-bezier(0.2, 0.75, 0.24, 1) both;
+  }
+  .print-checks span,
+  .print-checks svg {
+    transition:
+      opacity 0.22s,
+      translate 0.3s;
+  }
+  .print-checks label:hover svg {
+    translate: 0 -2px;
+  }
+  @keyframes pageTurn {
+    from {
+      opacity: 0;
+      transform: perspective(1400px) rotateY(-18deg) rotateX(5deg) translateZ(-90px);
+    }
+  }
+  @keyframes panelEnter {
+    from {
+      opacity: 0;
+      transform: perspective(1100px) translateX(36px) rotateY(12deg);
+    }
+  }
+}

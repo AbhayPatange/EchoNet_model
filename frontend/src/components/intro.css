@@ -1,0 +1,158 @@
+body:has(.intro-veil) .workflow-stage .echo-start {
+  overflow: hidden;
+}
+body:has(.intro-veil) .ec-model {
+  will-change: transform;
+}
+body:has(.intro-veil) .ec-depth {
+  transition: none;
+}
+body:has(.intro-veil:not([data-live])) .ec-depth {
+  visibility: hidden;
+}
+body:has(.intro-veil[data-live]:not([data-opening])) .ec-depth {
+  animation: intro-light 0.42s ease-out both;
+}
+body:has(.intro-veil[data-exit]) .echo-start .pulse-field {
+  opacity: 0;
+}
+body:has(.intro-veil[data-exit]) .heart-leads {
+  opacity: 0;
+}
+body:has(.intro-veil) .workflow-stage {
+  background: #05050b;
+}
+body .intro-veil .intro-caption {
+  animation: intro-title 0.75s cubic-bezier(0.2, 0.7, 0.25, 1) both;
+}
+body .intro-veil .intro-caption .intro-track {
+  height: 3px;
+  width: min(28vw, 360px);
+  overflow: hidden;
+  position: relative;
+  margin: 4vh auto;
+}
+body .intro-veil:not([data-live]) .intro-track:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, #bb96ff, #f9edff, transparent);
+  animation: intro-trace 1.2s linear infinite;
+}
+body .intro-veil .intro-caption strong em {
+  font-style: normal;
+  background: linear-gradient(115deg, #e7d4ff, #aa76ff);
+  color: transparent;
+  background-clip: text;
+}
+body .intro-veil .intro-caption strong {
+  text-shadow: 0 0 45px #a878ff26;
+}
+@keyframes intro-title {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes intro-light {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes intro-trace {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body .intro-veil .intro-caption,
+  body .intro-veil .intro-track:after,
+  body:has(.intro-veil[data-live]) .ec-depth {
+    animation: none !important;
+  }
+}
+
+body:has(.intro-veil) .pulse-field {
+  mask-image: linear-gradient(transparent, black 10%, black 90%, transparent);
+}
+body:has(.intro-veil) .echo-start:before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 14%;
+  background: linear-gradient(#05050b, transparent);
+  pointer-events: none;
+}
+body:has(.intro-veil[data-exit]) .echo-start:before {
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+body:has(.intro-veil[data-exit]) .pulse-field {
+  transition: opacity 0.65s ease;
+}
+body .intro-veil .intro-caption strong {
+  font-size: min(8.1em, 8vw, 13vh);
+}
+@media (max-width: 900px) {
+  body .intro-veil .intro-caption strong {
+    font-size: min(15vw, 12vh);
+  }
+}
+
+/* Have the GPU prepare the overview while the startup signal is visible. */
+body:has(.intro-veil) :is(.echo-header,.ec-copy,.ec-actions,.ec-credit,.ec-panels,.heart-dock,.ec-disclaimer) {
+  will-change: opacity, translate;
+  pointer-events: none;
+}
+body:has(.intro-veil:not([data-exit])) :is(.echo-header,.ec-copy,.ec-actions,.ec-credit,.ec-panels,.heart-dock,.ec-disclaimer) {
+  visibility: visible;
+  opacity: .001;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .echo-start .pulse-field { transition: opacity .45s ease; }
+}
+@media(max-width:700px) {
+  body .intro-veil button {min-height:44px;font-size:14px}
+}
+
+body .intro-veil .intro-caption {
+  top: 64%;
+  font-family: "Outfit Variable", system-ui, sans-serif;
+}
+body .intro-veil .intro-caption strong,
+body .intro-veil .intro-caption p,
+body .intro-veil button {
+  font-family: "Outfit Variable", system-ui, sans-serif;
+}
+body .intro-veil button:focus-visible {
+  outline: 2px solid #cdb6ff;
+  outline-offset: 3px;
+  box-shadow: none;
+}
+body .intro-veil .intro-caption p {
+  font-size: min(3vw, 1.9vh, 20px);
+  letter-spacing: .38em;
+  padding-inline-start: .38em;
+}
+body .intro-veil .intro-caption .intro-track {
+  width: min(52vw, 34vh, 360px);
+  margin-block: 3vh 0;
+}
+body .intro-veil button {
+  bottom: max(2.5vh, env(safe-area-inset-bottom));
+  font-size: clamp(13px, 1vw, 18px);
+}
+@media (max-height: 540px) {
+  body .intro-veil .intro-caption strong { font-size: 10vh; }
+  body .intro-veil .intro-caption p { font-size: 2.6vh; }
+}

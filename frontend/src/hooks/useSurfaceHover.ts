@@ -3,11 +3,11 @@ import "../surface-hover.css";
 
 const surfaces = [
   "button:enabled", '[role="button"]', "a[href]:is(.rounded-xl,.rounded-full,.rounded-lg)", ".echo-header a[href]",
-  ".ec-monitor", ".landmark", ".study-source", ".study-summary", ".study-cases",
+  ".surface", ".process-progress", ".ec-monitor", ".landmark", ".study-source", ".study-summary", ".study-cases",
   ".study-checks", ".inference-log", ".inference-meter", ".inference-step",
   "div.rounded-2xl.border:not(.pacs-scroll,.shadow-2xl)",
   "div.rounded-xl.border:not(.pacs-scroll,.size-9,.size-10)",
-  ".report-frames", ".heart-dock", ".study-model", ".ready-badge",
+  ".cc-card", ".report-frames", ".heart-dock", ".study-model", ".ready-badge",
   '[data-slot="glass-card"]:not([data-interactive])',
 ].join(",");
 
@@ -55,7 +55,7 @@ export function useSurfaceHover() {
       el.style.setProperty("--light-x", (u * 100).toFixed(1) + "%");
       el.style.setProperty("--light-y", (v * 100).toFixed(1) + "%");
       if (el.dataset.hoverTilt) {
-        const strength = Math.min(5, 540 / Math.max(box.width, box.height));
+        const strength = Math.min(4, 820 / Math.max(box.width, box.height));
         const rx = ((.5 - v) * 2 * strength).toFixed(2);
         const ry = ((u - .5) * 2 * strength).toFixed(2);
         el.style.setProperty("--surface-tilt", `perspective(850px) rotateX(${rx}deg) rotateY(${ry}deg) translateZ(3px)`);
@@ -77,10 +77,10 @@ export function useSurfaceHover() {
         const style = getComputedStyle(el);
         const positioned = style.position !== "static";
         const canTilt = style.transform === "none" &&
-          !el.matches(".ec-action,.ec-monitor,.study-cases button,.anatomy-pin,.study-source,.study-cases,.dragging");
+          !el.matches(".ec-action,.ec-monitor,.cc-card,.study-drop,.anatomy-pin,.study-source,.study-cases,.dragging");
         if (!positioned) el.dataset.hoverPosition = "relative";
         if (canTilt) el.dataset.hoverTilt = "true";
-        if (el.querySelector("canvas,video,.recharts-wrapper")) el.dataset.hoverRim = "true";
+        if (el.querySelector("canvas,video,.recharts-wrapper,.cc-graph,.cc-rail")) el.dataset.hoverRim = "true";
         el.dataset.surface = "lit";
       }
       x = e.clientX;
@@ -88,10 +88,37 @@ export function useSurfaceHover() {
       if (!frame) frame = requestAnimationFrame(draw);
     }
 
+    function press(e: PointerEvent) {
+      if (media.matches && e.target instanceof Element) {
+        const btn = e.target.closest<HTMLElement>("button:enabled, [role='button']:not([aria-disabled='true'])");
+        if (btn && !btn.closest(".ec-action, nav, [inert]")) {
+          const box = btn.getBoundingClientRect();
+          if (box.width && box.height) {
+            const px = (((e.clientX || box.left + box.width / 2) - box.left) / box.width * 100).toFixed(1) + "%";
+            const py = (((e.clientY || box.top + box.height / 2) - box.top) / box.height * 100).toFixed(1) + "%";
+            if (getComputedStyle(btn).position === "static") {
+              btn.dataset.pressPosition = "relative";
+            }
+            btn.style.setProperty("--press-x", px);
+            btn.style.setProperty("--press-y", py);
+            btn.dataset.pressed = "true";
+            window.setTimeout(() => {
+              delete btn.dataset.pressed;
+              delete btn.dataset.pressPosition;
+              btn.style.removeProperty("--press-x");
+              btn.style.removeProperty("--press-y");
+            }, 220);
+          }
+        }
+      }
+      leave();
+    }
+
     document.addEventListener("pointermove", move, { passive: true });
     document.addEventListener("pointerleave", leave);
     document.addEventListener("pointercancel", leave);
-    document.addEventListener("pointerdown", leave, true);
+    document.addEventListener("pointerdown", press, true);
+    document.addEventListener("keydown", leave, true);
     document.addEventListener("scroll", leave, true);
     window.addEventListener("blur", leave);
     media.addEventListener("change", leave);
@@ -99,7 +126,8 @@ export function useSurfaceHover() {
       document.removeEventListener("pointermove", move);
       document.removeEventListener("pointerleave", leave);
       document.removeEventListener("pointercancel", leave);
-      document.removeEventListener("pointerdown", leave, true);
+      document.removeEventListener("pointerdown", press, true);
+      document.removeEventListener("keydown", leave, true);
       document.removeEventListener("scroll", leave, true);
       window.removeEventListener("blur", leave);
       media.removeEventListener("change", leave);

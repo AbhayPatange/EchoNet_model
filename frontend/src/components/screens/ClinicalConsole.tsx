@@ -1,4 +1,6 @@
+import { efBand, efBands, efScale, efGuide } from "../../lib/lvef";
 import React, { memo, useState, useEffect, useMemo, useRef, useLayoutEffect } from "react";
+import { motion } from "motion/react";
 import {
   Heart,
   Activity,
@@ -264,7 +266,7 @@ function Reference({ item, onPick }: { item: (typeof cases)[number]; onPick: () 
         {item.file.slice(0, 9)}
         <em>A4C · 32 frames</em>
       </span>
-      <strong>EF {item.ef}%</strong>
+      <strong style={{color:efBand(+item.ef).color}} title={efBand(+item.ef).label}>EF {item.ef}%</strong>
       <span>
         Compare studies <ArrowRight />
       </span>
@@ -272,6 +274,8 @@ function Reference({ item, onPick }: { item: (typeof cases)[number]; onPick: () 
   );
 }
 const Measures = memo(function Measures({ s, data }: { s: Result; data?: Pixels }) {
+  const ef = Number(s.lvef.toFixed(1));
+  const band = efBand(ef);
   const entries = [
     ["EDV", s.edv.toFixed(1), "mL", "#db97ff"],
     ["ESV", s.esv.toFixed(1), "mL", "#4ccfff"],
@@ -296,24 +300,18 @@ const Measures = memo(function Measures({ s, data }: { s: Result; data?: Pixels 
           <Heart />
           Cardiac function
         </h2>
-        <div>
+        <div style={{ "--ef-color": band.color } as React.CSSProperties} title={efGuide}>
           <div className="cc-ring">
-            <svg viewBox="0 0 120 120">
-              <defs>
-                <linearGradient id="efTint" x2=".4" y2="1">
-                  <stop stopColor="#f0bbff" />
-                  <stop offset="1" stopColor="#924bff" />
-                </linearGradient>
-              </defs>
+            <svg viewBox="0 0 120 120" aria-hidden="true">
               <circle cx="60" cy="60" r="53" stroke="#514263" strokeDasharray="9.4 1" />
               <circle
                 cx="60"
                 cy="60"
                 r="53"
-                stroke="url(#efTint)"
+                stroke={band.color}
                 pathLength="100"
                 strokeDasharray="100"
-                strokeDashoffset={100 - s.lvef}
+                strokeDashoffset={100 - ef}
                 transform="rotate(-90 60 60)"
               />
             </svg>
@@ -321,14 +319,17 @@ const Measures = memo(function Measures({ s, data }: { s: Result; data?: Pixels 
               <b>{s.lvef.toFixed(1)}%</b>LVEF
             </span>
           </div>
-          <small>
-            <Box /> {s.sourceMode === "demo_preset" ? "Demo" : "R3D-18"}
-          </small>
+          <div className="cc-ef-status">
+            <strong>{band.label}</strong>
+            <span>{band.range}</span>
+            <small><Box /> {s.sourceMode === "demo_preset" ? "Demo" : "R3D-18"}</small>
+          </div>
         </div>
-        <div className="cc-scale">
-          <i style={{ left: s.lvef + "%" }} />
-          {[0, 20, 40, 60, 80, 100].map((v) => (
-            <span key={v}>{v}%</span>
+        <div className="cc-scale" title={efGuide} role="img" aria-label={efGuide}
+          style={{ "--ef-scale": efScale } as React.CSSProperties}>
+          <i style={{ left: ef + "%" }} />
+          {[0, ...efBands.map(b => b.to)].map((v) => (
+            <span key={v} style={{ left: v + "%" }}>{v}</span>
           ))}
         </div>
       </ReportCard>
@@ -579,10 +580,21 @@ export function ClinicalConsole({ s, p, controls, compare, details, xai, notes, 
               <span className="cc-modes">
                 {modes.map((m, i) => {
                   const Icon = [Grid2x2, Columns2, Square][i];
+                  const activeMode = layout === i;
                   return (
-                    <button key={m} aria-pressed={layout === i} onClick={() => setLayout(i)}>
-                      <Icon />
-                      {m}
+                    <button key={m} aria-pressed={activeMode} onClick={() => setLayout(i)}>
+                      {activeMode && (
+                        <motion.span
+                          layoutId="console-mode-pill"
+                          className="cc-mode-pill"
+                          aria-hidden="true"
+                          transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                        />
+                      )}
+                      <span className="cc-mode-label">
+                        <Icon />
+                        {m}
+                      </span>
                     </button>
                   );
                 })}

@@ -273,7 +273,7 @@ body {font-variant-numeric:tabular-nums}
 .report-frames canvas {object-fit:contain}
 .report-frames.focused>div>div:has(canvas){height:auto;aspect-ratio:1}
 .ef-scale {display:flex;position:relative;justify-content:space-between;margin:16px auto 4px;width:85%;font:10px "Geist Mono",monospace;color:#c3c5d0}
-.ef-scale:before {position:absolute;content:"";height:4px;top:-8px;left:0;right:0;background:linear-gradient(90deg,#ff4d6d 40%,#e8b84a 40% 50%,#3ddc97 50%);border-radius:5px}
+.ef-scale:before {position:absolute;content:"";height:4px;top:-8px;left:0;right:0;background:linear-gradient(90deg,var(--ef-scale));border-radius:5px}
 .ef-scale i {position:absolute;top:-11px;height:10px;width:3px;background:white;box-shadow:0 0 3px #000}
 @media(min-width:1024px) and (max-height:825px) {
  [data-workstation]{padding:8px 16px}

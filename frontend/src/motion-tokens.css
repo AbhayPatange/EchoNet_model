@@ -1,0 +1,61 @@
+/* Global motion & tactile interaction tokens for EchoNet-AI.
+ * Separates independent CSS transform properties (translate, scale, transform)
+ * so pointer tilt, hover elevation, and press compression never override each other.
+ */
+:root {
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-flow: cubic-bezier(0.38, 0.04, 0.18, 1);
+  --ease-hover: cubic-bezier(0.22, 0.8, 0.28, 1);
+  --ease-press: cubic-bezier(0.2, 0.9, 0.3, 1);
+
+  --dur-press: 110ms;
+  --dur-hover: 200ms;
+  --dur-ui: 260ms;
+  --dur-screen: 560ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(button:enabled, [role="button"]:not([aria-disabled="true"]), summary, .btn) {
+    transition-property: color, background-color, border-color, box-shadow, opacity, translate, scale, transform;
+    transition-duration: var(--dur-hover), var(--dur-hover), var(--dur-hover), var(--dur-ui), var(--dur-hover), var(--dur-hover), var(--dur-press), var(--dur-hover);
+    transition-timing-function: var(--ease-hover);
+  }
+
+  :where(button:enabled, [role="button"]:not([aria-disabled="true"]), .btn):not(.ec-action, .study-drop, .anatomy-pin, .study-cases > button):active {
+    scale: 0.968;
+  }
+
+  :where(.workflow-actions button:enabled, .lab button:enabled, .research-view button:enabled):hover {
+    translate: 0 -1px;
+  }
+
+  :where(.workflow-actions button:enabled, .lab button:enabled, .research-view button:enabled):active {
+    translate: 0 0;
+    scale: 0.968;
+  }
+
+  [data-press-position="relative"] {
+    position: relative;
+  }
+  button:enabled[data-pressed]:not(.anatomy-pin, .study-source, .workflow-tabs button)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 2;
+    background: radial-gradient(115px 115px at var(--press-x, 50%) var(--press-y, 50%), rgba(233, 221, 255, 0.24), transparent 72%);
+    animation: ec-press-flash 220ms var(--ease-out-expo) forwards;
+  }
+  @keyframes ec-press-flash {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(button, [role="button"], a[href], summary, select) {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

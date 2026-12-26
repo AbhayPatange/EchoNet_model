@@ -1,22 +1,25 @@
+import { efBand } from "../../lib/lvef";
 import React, { useLayoutEffect, useEffect, useRef, useState } from "react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
-import { UploadCloud, ArrowRight, CircleCheck, CircleAlert, ClipboardCheck, Cpu, FileVideo, Film, FolderOpen, Frame, HardDrive, Layers, LoaderCircle, Repeat, Info } from "lucide-react";
+import { ArrowRight, ChevronRight, CircleCheck, CircleAlert, ClipboardCheck, Cpu, FileVideo, Film, FolderOpen, Frame, HardDrive, Layers, LoaderCircle, Repeat, Info } from "lucide-react";
 import { fetchBackendSamples, type ClinicalPresetId } from "../../lib/api";
 import { StudyViewer, type Preview } from "./StudyViewer";
 import { Action } from "./Action";
 import "./study.css";
+import "./studyStudio.css";
+import {GlassFile} from "./GlassFile";
 
 interface UploadScreenProps {
   leaving: boolean;
-  onProceedToProcessing: (id: ClinicalPresetId, name: string, file: File | null, sample: string | null) => void;
+  onProceedToProcessing: (id: ClinicalPresetId, name: string, file: File | null, sample: string | null, frames:string[], fps?:number | null) => void;
 }
 
 // FileList.csv labels, rounded to the original reference precision.
-const cases = [
-  { id:"normal", name:"Normal Systolic Function", ef:"58.0", file:"0X58FDB3BA0B623121.avi", color:"#70edbb" },
-  { id:"borderline", name:"Mildly Reduced Function", ef:"44.2", file:"0X54DB8759A3F32BB7.avi", color:"#ffce79" },
-  { id:"reduced", name:"Severely Depressed Function", ef:"28.4", file:"0X75AF130134AADF00.avi", color:"#ff93ae" },
+export const cases = [
+  { id:"normal", name:"Normal function", ef:"58.0", file:"0X58FDB3BA0B623121.avi", color:"#70edbb" },
+  { id:"borderline", name:"Mildly reduced", ef:"44.2", file:"0X54DB8759A3F32BB7.avi", color:"#ffce79" },
+  { id:"reduced", name:"Severely reduced", ef:"28.4", file:"0X75AF130134AADF00.avi", color:"#ff93ae" },
 ] as const;
 const formats = ".mp4,.avi,.mov,.mkv,.webm,.png,.jpg,.jpeg,.bmp,.webp,.tiff,.dcm";
 const bytes = (n:number) => n >= 1048576 ? (n/1048576).toFixed(2)+" MB" : (n/1024).toFixed(1)+" KB";
@@ -31,7 +34,7 @@ async function samplePreview(name:string, signal:AbortSignal):Promise<Preview> {
 // Only the three fixed dataset references are shared between visits.
 // Patient uploads never enter this cache. Failed requests remain retryable.
 const references = new Map<string, Promise<Preview>>();
-function referencePreview(name: string) {
+export function referencePreview(name: string) {
   const existing = references.get(name);
   if (existing) return existing;
   const request = samplePreview(name, AbortSignal.timeout(30000)).catch(error => {
@@ -46,7 +49,7 @@ export function warmReferenceStudies() {
   for (const item of cases) void referencePreview(item.file).catch(() => {});
 }
 
-function Signal({frames,trend=false}:{frames:string[];trend?:boolean}){
+function Signal({frames}:{frames:string[]}){
   const [values,setValues]=useState<number[]>([]);
   useEffect(()=>{
     let cancelled=false;
@@ -54,7 +57,7 @@ function Signal({frames,trend=false}:{frames:string[];trend?:boolean}){
     canvas.width=canvas.height=48;
     const ctx=canvas.getContext("2d",{willReadFrequently:true});
     if(!ctx)return;
-    const bins=Array(24).fill(0),means:number[]=[];
+    const bins=Array(24).fill(0);
     (async()=>{
       for(const src of frames){
         const img=new Image();img.src=src;
@@ -62,22 +65,18 @@ function Signal({frames,trend=false}:{frames:string[];trend?:boolean}){
         if(cancelled)return;
         ctx.drawImage(img,0,0,48,48);
         const pixels=ctx.getImageData(0,0,48,48).data;
-        let total=0;
         for(let i=0;i<pixels.length;i+=4){
-          const value=pixels[i+1];total+=value;
+          const value=pixels[i+1];
           if(value>4)bins[Math.floor(value*24/256)]++;
         }
-        means.push(total/2304);
       }
-      if(!cancelled)setValues(trend?means:bins.map(n=>Math.sqrt(n)));
+      if(!cancelled)setValues(bins.map(n=>Math.sqrt(n)));
     })().catch(()=>{if(!cancelled)setValues([])});
     return ()=>{cancelled=true};
-  },[frames,trend]);
-  const min=trend?Math.min(...values):0,span=Math.max(1,Math.max(...values)-min);
-  return <svg role="img" aria-label={trend?"Frame brightness over time":"Brightness distribution"} className="signal" viewBox="0 0 96 28">
-    {trend?<polyline fill="none" stroke="currentColor" strokeWidth="1.6"
-      points={values.map((v,i)=>[i*95/Math.max(1,values.length-1),25-(v-min)*22/span].join(",")).join(" ")}/>:
-      values.map((v,i)=><rect fill="currentColor" key={i} x={4*i} width="3" y={27-v*25/span} height={v*25/span}/>)}
+  },[frames]);
+  const span=Math.max(1,...values);
+  return <svg role="img" aria-label="Brightness distribution" className="signal" viewBox="0 0 96 28">
+    {values.map((v,i)=><rect fill="currentColor" key={i} x={4*i} width="3" y={27-v*25/span} height={v*25/span}/>)}
   </svg>;
 }
 
@@ -167,7 +166,7 @@ export function UploadScreen({onProceedToProcessing,leaving}:UploadScreenProps) 
   useEffect(() => () => pending.current?.abort(),[]);
   function runInference() {
     if (leaving || !ready || !canRun || grid.current?.closest("[inert]")) return;
-    onProceedToProcessing(preset?.id ?? "normal",name,file,file ? null : name);
+    onProceedToProcessing(preset?.id ?? "normal",name,file,file ? null : name,data?.frames??[],data?.fps);
   }
 
   const select = (next:string|File) => {
@@ -296,11 +295,26 @@ export function UploadScreen({onProceedToProcessing,leaving}:UploadScreenProps) 
         };
       }
     }
+    // Batch geometry reads before starting animations. Sorting used to force a
+    // layout pass for every comparison after the upload styles changed.
+    const tiles = Array.from(root.querySelectorAll<HTMLElement>(".cine-tile"), tile => ({
+      tile, x: tile.getBoundingClientRect().left,
+    })).sort((a,b) => a.x - b.x);
     if(animateUpload){
       const height=root.querySelector<HTMLElement>(".study-summary")!.offsetHeight;
-      animate(".study-source",[
-        {height:"100%",opacity:1},{height:height+"px",opacity:1,offset:.85},
-        {height:height+"px",opacity:0}
+      const source = root.querySelector<HTMLElement>(".study-source")!;
+      const travel = Math.max(0, source.offsetHeight - height);
+      const cases=root.parentElement?.querySelector<HTMLElement>(".study-cases")
+      if(cases&&window.innerWidth>900){
+        animate(cases,[{transform:"translateX(-8%) rotateY(-5deg) scale(1.08)",opacity:.68},{transform:"none",opacity:1}],0,duration*.73)
+        animate(".study-checks",[{opacity:0,translate:"0 -22px"},{opacity:1,translate:"0 0"}],230,660)
+      }
+      // Move a full-size layer through its clipped grid slot instead of relaying out every child.
+      const clipPath = `inset(0 0 ${travel}px round 15px)`;
+      animate(source,[
+        {transform:"translate3d(0,0,0)",clipPath:"inset(0 0 0px round 15px)",opacity:1},
+        {transform:`translate3d(0,${travel}px,0)`,clipPath,opacity:1,offset:.85},
+        {transform:`translate3d(0,${travel}px,0)`,clipPath,opacity:0}
       ]);
       animate(".study-drop",[
         {opacity:1,transform:"scale(1)"},
@@ -316,14 +330,12 @@ export function UploadScreen({onProceedToProcessing,leaving}:UploadScreenProps) 
       {opacity:1,clipPath:"inset(0 0 0 0 round 0px)"}
     ],0,duration*.88);
     animate(".cine-screen",[
-      {transform:"translateY(-14px) scale(.93)",opacity:0},
+      {transform:"perspective(1000px) translateY(-14px) rotateX(-9deg) scale(.93)",opacity:0},
       {transform:"translateY(0) scale(1)",opacity:1}
     ],duration*.13,duration*.65);
     animate(".cine-controls",[{opacity:0,translate:"0 12px"},{opacity:1,translate:"0 0"}],duration*.6,duration*.4);
     animate(".cine-selection",[{opacity:0},{opacity:1}],duration*.76,duration*.24);
-    const tiles=Array.from(root.querySelectorAll<HTMLElement>(".cine-tile"))
-      .sort((a,b)=>a.getBoundingClientRect().left-b.getBoundingClientRect().left);
-    tiles.forEach((tile,i)=>{
+    tiles.forEach(({tile},i)=>{
       animate(tile,[
         {translate:"115% 12%",opacity:0,scale:.82},
         {translate:"0 0",opacity:Number(tile.style.opacity),scale:1}
@@ -336,29 +348,40 @@ export function UploadScreen({onProceedToProcessing,leaving}:UploadScreenProps) 
     return ()=>{cancelled=true;animations.forEach(a=>a.cancel())};
   },[preview,reduced,transitioning,closing,animateUpload,slide]);
 
+  const picker = <div className="sample-picker" data-no-swipe="true" onKeyDown={e=>{if(e.key==="Escape" && browse){e.stopPropagation();setBrowse(false)}}}>
+            <button type="button" aria-expanded={browse} onClick={()=>setBrowse(!browse)}><FolderOpen/> Browse dataset samples</button>
+            <AnimatePresence>
+              {browse && (
+                <motion.div
+                  role="group"
+                  aria-label="Dataset samples"
+                  initial={reduced ? { opacity: 1 } : { opacity: 0, y: -6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }}
+                  transition={{ duration: reduced ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  style={{ transformOrigin: "top center" }}
+                >
+                  {[...new Set([...cases.map(c=>c.file),...samples])].map(sample=>{
+                    const ref=cases.find(c=>c.file===sample);
+                    return <button key={sample} aria-pressed={sample===source} onClick={()=>{select(sample);setBrowse(false)}}>
+                      {sample} {ref&&<b style={{color:efBand(+ref.ef).color}}>{ref.ef}%</b>}
+                    </button>
+                  })}
+                </motion.div>
+              )}
+            </AnimatePresence></div>;
   const controls = <>
           <button className={"study-drop"+(dragging?" dragging":"")} disabled={transitioning} onClick={()=>input.current?.click()}
             onDragOver={e=>{e.preventDefault();setDragging(true);}}
             onDragLeave={()=>setDragging(false)}
             onDrop={e=>{e.preventDefault();setDragging(false);const f=e.dataTransfer.files[0];if(f)select(f);}}>
-              <span className="drop-symbol">{busy?<LoaderCircle className="motion-safe:animate-spin"/>:<UploadCloud/>}</span>
+              <span className="drop-symbol">{busy?<LoaderCircle className="motion-safe:animate-spin"/>:<GlassFile/>}</span>
                 <span className="drop-headline">{dragging?"Release to upload":busy?status:"Drop your echocardiogram here"}</span>
-                <span className="drop-hint">{busy?name:"Choose a video to preview 32 frames in a continuous loop."}</span>
+                {busy&&<span className="drop-hint">{name}</span>}
             <i className="reticles" aria-hidden/>
             <b><FolderOpen/>{busy?"Choose another file":"Browse files"}</b>
-            <small>MP4 · AVI · MOV · MKV · WebM · Images · DCM · Up to 50 MB</small>
+            <small>MP4 · AVI · MOV · MKV · WebM · Images · DICOM　 /　 Up to 50 MB</small>
           </button>
-          {(samples.length>0 || uploadVisible) && <div className="sample-picker" data-no-swipe="true">
-            <button type="button" aria-expanded={browse} onClick={()=>setBrowse(!browse)}>Browse dataset samples <span>{browse?"−":"+"}</span></button>
-            {browse&&<div role="group" aria-label="Dataset samples" onKeyDown={e=>{if(e.key==="Escape")setBrowse(false)}}>
-              {[...new Set([...cases.map(c=>c.file),...samples])].map(sample=>{
-                const ref=cases.find(c=>c.file===sample);
-                return <button key={sample} aria-pressed={sample===source} onClick={()=>{select(sample);setBrowse(false)}}>
-                  {sample} {ref&&<b>{ref.ef}%</b>}
-                </button>
-              })}
-            </div>}
-          </div>}
           {source && !data && <div className="study-file" key={name} aria-live="polite">
             <strong><FileVideo/>{name}</strong>
             {problem ? <span className="warn">{problem} <button onClick={()=>{
@@ -369,28 +392,26 @@ export function UploadScreen({onProceedToProcessing,leaving}:UploadScreenProps) 
   </>;
 
   return <div className={"study-page pacs-scroll"+(leaving ? " sending" : "")}>
-    <div className={"study-shell"+(uploadVisible?" upload-first":" has-preview")+(transitioning?" opening":"")+(replacement?" replacing":"")}>
+    <div className={"study-shell studio-study"+(preview?" staged":" empty-study")+(uploadVisible?" upload-first":" has-preview")+(transitioning?" opening":"")+(replacement?" replacing":"")}>
       <div className="study-title">
         <h1>Prepare echocardiogram</h1>
         <p>Stage 02 · Apical four-chamber study</p>
       </div>
       <div className="study-cases" data-no-swipe="true" role="group" aria-label="Reference cases">
-        <h2><Layers/>Reference Cases</h2>
+        <h2>Reference cases</h2>
         {cases.map(item => <motion.button type="button" key={item.id}
-          aria-pressed={source===item.file} onClick={() => select(item.file)}
+          title={item.name+" · Reference LVEF "+item.ef+"%"} aria-pressed={source===item.file} onClick={() => select(item.file)}
           whileTap={reduced ? undefined : {scale:0.975}} transition={{type:"spring",stiffness:320,damping:24}}
-          onPointerMove={e => {
-            if (reduced || e.pointerType !== "mouse") return;
-            const r=e.currentTarget.getBoundingClientRect();
-            e.currentTarget.style.rotate = "y "+((e.clientX-r.left)/r.width-0.5)*5+"deg";
-          }} onPointerLeave={e => e.currentTarget.style.rotate=""}>
+          >
           {previews[item.file] ? <img alt="" src={previews[item.file].frames[9]} /> : <Film />}
-          <i style={{background:item.color}}/>
-          <span>{item.name}<small>Reference LVEF <b>{item.ef}%</b></small></span>
-          <div className="case-spark">{previews[item.file]&&<Signal frames={previews[item.file].frames} trend/>}</div>
+          <i style={{background:efBand(+item.ef).color}}/>
+          <span>{preview&&item.id==="normal"?"Normal":item.name}{preview&&<small>{{normal:"Preserved LV systolic function",borderline:"Mild LV systolic dysfunction",reduced:"Severely reduced LV function"}[item.id]}</small>}</span>
+          <b className="ref-value" style={{color:efBand(+item.ef).color}}>{item.ef}%</b><ChevronRight className="case-arrow"/>
           {source===item.file&&<motion.div className="selection-mark" layoutId="study-selection"/>}
           <em/>
         </motion.button>)}
+          {!preview && picker}
+
       </div>
       <div ref={grid} className="study-grid" data-active={busy}>
           <input ref={input} hidden type="file" accept={formats} onChange={e=>{
@@ -400,6 +421,7 @@ export function UploadScreen({onProceedToProcessing,leaving}:UploadScreenProps) 
         <section className="study-source" aria-busy={busy} data-no-swipe="true" aria-label="Upload study">
           <h2><Layers/>Upload study</h2>
           {controls}
+
         </section>}
         {preview && <div className="study-summary" data-no-swipe="true">
           <FileVideo/>
@@ -408,7 +430,12 @@ export function UploadScreen({onProceedToProcessing,leaving}:UploadScreenProps) 
         </div>}
         {preview && <StudyViewer key={name + (file ? "-upload" : "-dataset")} data={preview} status={status} opening={transitioning}/>}
         <section className="study-checks">
-          <h2><ClipboardCheck/>Study readiness</h2>
+          <h2>Study readiness</h2>
+          {data&&<div className="input-checks">
+            <div>{data.eligible?<CircleCheck/>:<CircleAlert/>}{data.eligible?data.required+" frames":"Requires 32 frames"}</div>
+            <div>{data.model?<CircleCheck/>:<CircleAlert/>}{data.model?data.size+" × "+data.size:"Model unavailable"}</div>
+          </div>}
+          <details className="study-info"><summary aria-label="Study details" title="Study details"><Info/></summary><div>
           <div className={"ready-badge"+(ready?" valid":"")} aria-live="polite">
             {!source?<Film/>:busy?<LoaderCircle/>:ready?<CircleCheck/>:<CircleAlert/>}
             {!source?"Awaiting study":busy?"Checking input":ready?"Input ready":"Input not ready"}
@@ -431,12 +458,12 @@ export function UploadScreen({onProceedToProcessing,leaving}:UploadScreenProps) 
             <li><Frame/>At least 32 frames</li>
             <li><Cpu/>Model availability</li>
           </ul>}
-          <p>Technical checks only. Confirm the A4C view and image quality manually.</p>
+          <p>Technical checks only. Confirm the A4C view and image quality manually.</p></div></details>
         </section>
       </div>
       <footer>
-        <small>Research prototype. Not for clinical diagnosis.</small>
-        <span><Info/>{!source?"Upload a study or select a reference case.":preset?"Reference labels inform calibrated results.":ready?"Confirm A4C view and depth before inference.":"Review the input checks."}</span>
+        <small>Research use only.</small>
+        <span><Info/>{!source?"Upload a study or select a reference case.":preset?"Reference LVEF is shown separately from the model estimate.":ready?"Confirm A4C view and depth before inference.":"Review the input checks."}</span>
         <Action kind="study-run" disabled={!ready || leaving || !canRun} run={runInference}>
           {leaving?"Starting inference":"Run AI inference"} <kbd>Enter</kbd> <ArrowRight/>
         </Action>
